@@ -6,6 +6,7 @@ import {
   getConvertedTransactionsForUserMonth,
   getDebtValuesForUserMonth,
 } from "~/server/utils/db";
+import { getPercentageDiff } from "~/server/utils/financial";
 
 async function getRecentTransactions({
   db,
@@ -258,6 +259,13 @@ export const dashboardRouter = createTRPCRouter({
         netWorthChange: previousNetWorth
           ? latestNetWorth?.netValue.minus(previousNetWorth.netValue)
           : undefined,
+        netWorthTrend:
+          previousNetWorth && !previousNetWorth.netValue.eq(0)
+            ? getPercentageDiff(
+                latestNetWorth?.netValue,
+                previousNetWorth.netValue,
+              )
+            : undefined,
         holdingChanges,
         netWorthHistory: netWorthHistory.toReversed().map((snapshot) => ({
           timestamp: snapshot.timestamp,

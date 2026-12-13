@@ -13,7 +13,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "~/components/ui/chart";
-import { RoundedCurrency } from "~/components/ui/number";
+import { Percentage, RoundedCurrency } from "~/components/ui/number";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -71,15 +71,32 @@ export function NetWorthCard() {
             </p>
             {change && data.previousNetWorthTimestamp && (
               <p className="mt-3 text-xs text-muted-foreground">
-                <RoundedCurrency
-                  value={change}
-                  options={{ signDisplay: "exceptZero" }}
+                <span
                   className={cn(
                     "font-medium",
                     change.gt(0) && "text-financial-positive",
                     change.lt(0) && "text-financial-negative",
                   )}
-                />{" "}
+                >
+                  <RoundedCurrency
+                    value={change}
+                    options={{ signDisplay: "exceptZero" }}
+                  />
+                  {data.netWorthTrend && (
+                    <>
+                      {" ("}
+                      <Percentage
+                        value={data.netWorthTrend}
+                        options={{
+                          signDisplay: "exceptZero",
+                          maximumFractionDigits: 1,
+                        }}
+                        sensitive
+                      />
+                      {")"}
+                    </>
+                  )}
+                </span>{" "}
                 since {format(data.previousNetWorthTimestamp, "d MMM")}
               </p>
             )}
