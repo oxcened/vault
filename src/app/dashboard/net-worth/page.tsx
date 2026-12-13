@@ -1,45 +1,38 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { type Prisma } from "@prisma/client";
+import { ArrowUpRight, ChartNoAxesColumn, List } from "lucide-react";
 import {
-  ArrowRight,
-  ChartNoAxesColumn,
-  Landmark,
-  List,
-  WalletCards,
-} from "lucide-react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { HoldingIcon } from "~/components/holdings/holding-icon";
 import { usePrivacy } from "~/components/privacy";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "~/components/ui/chart";
-import {
-  getHoldingAccent,
-  HoldingIcon,
-} from "~/components/holdings/holding-icon";
 import { Percentage, RoundedCurrency } from "~/components/ui/number";
-import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
-import { HistoryDot } from "~/components/ui/history-dot";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { APP_CURRENCY } from "~/constants";
-import { formatNumber } from "~/utils/number";
 
 type Overview = RouterOutputs["netWorthOverview"]["get"];
 type Range = "6M" | "1Y" | "ALL";
-type HistoryView = "CHART" | "LIST";
 type AllocationType = "asset" | "debt";
 
 const chartConfig = {
@@ -48,147 +41,62 @@ const chartConfig = {
   totalDebts: { label: "Debts", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
+const compactCurrency = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: APP_CURRENCY,
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 export default function NetWorthPage() {
   const { data, isPending } = api.netWorthOverview.get.useQuery();
 
   return (
-    <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb items={[{ label: "Net worth" }]} />
-      </header>
+    <main className="flex-1 bg-muted/35">
+      <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
+        <header className="flex min-h-16 items-center">
+          <SidebarTrigger />
+        </header>
 
-      <main className="mx-auto flex w-full min-w-0 max-w-screen-lg flex-col gap-5 p-5">
-        {isPending ? (
-          <PageSkeleton />
-        ) : data?.latestNetWorth ? (
-          <>
-            <SnapshotCard data={data} />
-            <HistoryCard data={data} />
-            <div className="grid gap-5 lg:grid-cols-2">
-              <AllocationCard data={data} />
-              <ChangesCard data={data} />
-            </div>
-          </>
-        ) : (
-          <div className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
-            You don&apos;t have a net worth history yet
-          </div>
-        )}
-      </main>
-    </>
-  );
-}
-
-function SnapshotCard({ data }: { data: Overview }) {
-  const latest = data.latestNetWorth!;
-  const assets = latest.totalAssets.abs();
-  const debts = latest.totalDebts.abs();
-  const total = assets.plus(debts);
-  const assetShare = total.eq(0) ? 0 : assets.div(total).times(100).toNumber();
-  const asOfDate =
-    latest.timestamp > new Date() ? new Date() : latest.timestamp;
-
-  return (
-    <Card className="overflow-hidden border-blue-500/20 bg-card shadow-none">
-      <CardContent className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-500">
-              <WalletCards className="size-5" />
-            </span>
-            <div>
-              <h1 className="font-semibold">Net worth</h1>
-              <p className="text-xs text-muted-foreground">
-                As of {format(asOfDate, "d MMMM yyyy")}
+        <div className="space-y-4 sm:pt-3">
+          {isPending ? (
+            <PageSkeleton />
+          ) : data?.latestNetWorth ? (
+            <>
+              <NetWorthCard data={data} latest={data.latestNetWorth} />
+              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+                <AllocationCard data={data} />
+                <ChangesCard data={data} />
+              </div>
+            </>
+          ) : (
+            <section className="rounded-2xl border bg-card px-4 py-6 sm:px-7">
+              <h1 className="text-sm font-medium text-muted-foreground">
+                Net worth
+              </h1>
+              <p className="mt-4 text-sm text-muted-foreground">
+                {data
+                  ? "You don’t have a net worth history yet."
+                  : "Couldn’t load your net worth."}
               </p>
-            </div>
-          </div>
-          {data.previousNetWorth && data.netWorthChange && (
-            <div className="text-right">
-              <p
-                className={cn(
-                  "text-sm font-medium",
-                  data.netWorthChange.gte(0)
-                    ? "text-financial-positive"
-                    : "text-financial-negative",
-                )}
-              >
-                <RoundedCurrency
-                  value={data.netWorthChange}
-                  options={{ signDisplay: "always" }}
-                />
-                {data.netWorthTrend && (
-                  <span className="ml-1">
-                    (
-                    <Percentage
-                      value={data.netWorthTrend}
-                      options={{ signDisplay: "always" }}
-                    />
-                    )
-                  </span>
-                )}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                since {format(data.previousNetWorth.timestamp, "d MMM yyyy")}
-              </p>
-            </div>
+            </section>
           )}
         </div>
-        <p className="mt-7 text-4xl font-semibold tracking-tight">
-          <RoundedCurrency value={latest.netValue} />
-        </p>
-        <div className="mt-6 flex h-1.5 overflow-hidden rounded-full bg-rose-500/70">
-          <span className="bg-blue-500" style={{ width: `${assetShare}%` }} />
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <SnapshotLink
-            href="/dashboard/assets"
-            label="Assets"
-            value={latest.totalAssets}
-            color="bg-blue-500"
-          />
-          <SnapshotLink
-            href="/dashboard/debts"
-            label="Debts"
-            value={latest.totalDebts}
-            color="bg-rose-500"
-          />
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </main>
   );
 }
 
-function SnapshotLink({
-  href,
-  label,
-  value,
-  color,
+function NetWorthCard({
+  data,
+  latest,
 }: {
-  href: string;
-  label: string;
-  value: Prisma.Decimal;
-  color: string;
+  data: Overview;
+  latest: NonNullable<Overview["latestNetWorth"]>;
 }) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center rounded-lg border bg-background/40 p-3 transition-colors hover:bg-muted/50"
-    >
-      <span className={cn("mr-2 size-2 rounded-full", color)} />
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <RoundedCurrency value={value} className="ml-auto text-sm font-medium" />
-      <ArrowRight className="ml-2 size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-    </Link>
-  );
-}
-
-function HistoryCard({ data }: { data: Overview }) {
   const { mode } = usePrivacy();
+  const fillId = useId();
   const [range, setRange] = useState<Range>("1Y");
-  const [view, setView] = useState<HistoryView>("CHART");
   const [showAssets, setShowAssets] = useState(false);
   const [showDebts, setShowDebts] = useState(false);
   const count =
@@ -202,149 +110,241 @@ function HistoryCard({ data }: { data: Overview }) {
   }));
 
   return (
-    <Tabs
-      value={view}
-      onValueChange={(value) => setView(value as HistoryView)}
-      className="min-w-0 max-w-full"
+    <section
+      aria-labelledby="net-worth-heading"
+      className="min-w-0 overflow-hidden rounded-2xl border bg-card"
     >
-      <Card className="min-w-0 overflow-hidden shadow-none">
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle>Net worth history</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Track the direction, without losing the underlying totals.
-            </p>
-          </div>
-          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-wrap">
-            <TabsList className="h-8 w-full sm:order-last sm:w-auto">
-              <TabsTrigger
-                value="CHART"
-                className="h-7 flex-1 gap-1.5 px-2.5 sm:flex-none"
-              >
-                <ChartNoAxesColumn className="size-3.5" />
-                Chart
-              </TabsTrigger>
-              <TabsTrigger
-                value="LIST"
-                className="h-7 flex-1 gap-1.5 px-2.5 sm:flex-none"
-              >
-                <List className="size-3.5" />
-                List
-              </TabsTrigger>
-            </TabsList>
-            <div className="flex rounded-md border p-0.5 sm:ml-auto">
-              {(["6M", "1Y", "ALL"] as const).map((option) => (
-                <Button
-                  key={option}
-                  variant={range === option ? "secondary" : "ghost"}
-                  size="sm"
-                  className="h-7 px-2.5"
-                  onClick={() => setRange(option)}
-                >
-                  {option}
-                </Button>
-              ))}
-            </div>
-            {view === "CHART" && (
-              <div className="col-span-2 grid grid-cols-2 gap-2 sm:order-first sm:flex">
-                <Button
-                  variant={showAssets ? "secondary" : "outline"}
-                  size="sm"
-                  onClick={() => setShowAssets((value) => !value)}
-                >
-                  <span className="size-2 rounded-full bg-[var(--chart-1)]" />
-                  Assets
-                </Button>
-                <Button
-                  variant={showDebts ? "secondary" : "outline"}
-                  size="sm"
-                  onClick={() => setShowDebts((value) => !value)}
-                >
-                  <span className="size-2 rounded-full bg-[var(--chart-2)]" />
-                  Debts
-                </Button>
-              </div>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="min-w-0">
-          <TabsContent value="CHART" className="mt-0">
-            <ChartContainer
-              config={chartConfig}
-              className="h-[17rem] w-full min-w-0"
+      <div className="px-4 pt-5 sm:px-7 sm:pt-6">
+        <h1
+          id="net-worth-heading"
+          className="text-sm font-medium text-muted-foreground"
+        >
+          Net worth
+        </h1>
+        <p className="mt-2 break-words text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
+          <RoundedCurrency value={latest.netValue} />
+        </p>
+        {data.previousNetWorth && data.netWorthChange && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                "font-medium",
+                data.netWorthChange.gt(0) && "text-financial-positive",
+                data.netWorthChange.lt(0) && "text-financial-negative",
+              )}
             >
-              <LineChart accessibilityLayer data={chartData}>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  minTickGap={24}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  width={68}
-                  tickFormatter={(value: number) =>
-                    mode === "off"
-                      ? formatNumber({
-                          value,
-                          options: {
-                            style: "currency",
-                            currency: APP_CURRENCY,
-                            maximumFractionDigits: 0,
-                            notation: "compact",
-                          },
-                        })
-                      : "••••"
-                  }
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent />}
-                />
+              <RoundedCurrency
+                value={data.netWorthChange}
+                options={{ signDisplay: "exceptZero" }}
+              />
+              {data.netWorthTrend && (
+                <>
+                  {" ("}
+                  <Percentage
+                    value={data.netWorthTrend}
+                    options={{
+                      signDisplay: "exceptZero",
+                      maximumFractionDigits: 1,
+                    }}
+                    sensitive
+                  />
+                  {")"}
+                </>
+              )}
+            </span>{" "}
+            since {format(data.previousNetWorth.timestamp, "d MMM yyyy")}
+          </p>
+        )}
+      </div>
+
+      <Tabs defaultValue="CHART" className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-7">
+          <div
+            role="group"
+            aria-label="Net worth history range"
+            className="flex rounded-lg bg-muted p-0.5"
+          >
+            {(["6M", "1Y", "ALL"] as const).map((option) => (
+              <Button
+                key={option}
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "h-7 px-2.5 text-muted-foreground",
+                  range === option &&
+                    "bg-background text-foreground shadow-sm hover:bg-background",
+                )}
+                aria-pressed={range === option}
+                onClick={() => setRange(option)}
+              >
+                {option === "ALL" ? "All" : option}
+              </Button>
+            ))}
+          </div>
+          <TabsList aria-label="Net worth history view" className="h-8 p-0.5">
+            <TabsTrigger value="CHART" className="h-7 gap-1.5 px-2.5 text-xs">
+              <ChartNoAxesColumn aria-hidden="true" className="size-3.5" />
+              Chart
+            </TabsTrigger>
+            <TabsTrigger value="LIST" className="h-7 gap-1.5 px-2.5 text-xs">
+              <List aria-hidden="true" className="size-3.5" />
+              List
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="CHART" className="mt-3">
+          <ChartContainer
+            config={chartConfig}
+            className="h-44 w-full min-w-0 px-3 sm:h-60 sm:px-6"
+          >
+            <ComposedChart
+              accessibilityLayer
+              data={chartData}
+              margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
+            >
+              <defs>
+                <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+                  <stop
+                    offset="0%"
+                    stopColor="var(--color-netWorth)"
+                    stopOpacity={0.14}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--color-netWorth)"
+                    stopOpacity={0.02}
+                  />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeDasharray="3 4" />
+              <XAxis
+                dataKey="month"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={18}
+              />
+              <YAxis
+                domain={["auto", "auto"]}
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                width={mode === "off" ? 62 : 24}
+                tickFormatter={(value: number) =>
+                  mode === "off" ? compactCurrency.format(value) : "•••"
+                }
+              />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Area
+                dataKey="netWorth"
+                type="linear"
+                stroke="var(--color-netWorth)"
+                strokeWidth={2}
+                fill={`url(#${fillId})`}
+                baseValue="dataMin"
+                dot={chartData.length === 1}
+                isAnimationActive={false}
+              />
+              {showAssets && (
                 <Line
-                  dataKey="netWorth"
+                  dataKey="totalAssets"
                   type="linear"
-                  stroke="var(--color-netWorth)"
-                  strokeWidth={3}
-                  dot={false}
+                  stroke="var(--color-totalAssets)"
+                  strokeWidth={2}
+                  dot={chartData.length === 1}
+                  isAnimationActive={false}
                 />
-                {showAssets && (
-                  <Line
-                    dataKey="totalAssets"
-                    type="linear"
-                    stroke="var(--color-totalAssets)"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                )}
-                {showDebts && (
-                  <Line
-                    dataKey="totalDebts"
-                    type="linear"
-                    stroke="var(--color-totalDebts)"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                )}
-              </LineChart>
-            </ChartContainer>
-          </TabsContent>
-          <TabsContent value="LIST" className="mt-0">
-            <HistoryList data={[...visibleHistory].reverse()} />
-          </TabsContent>
-        </CardContent>
-      </Card>
-    </Tabs>
+              )}
+              {showDebts && (
+                <Line
+                  dataKey="totalDebts"
+                  type="linear"
+                  stroke="var(--color-totalDebts)"
+                  strokeWidth={2}
+                  dot={chartData.length === 1}
+                  isAnimationActive={false}
+                />
+              )}
+            </ComposedChart>
+          </ChartContainer>
+          <div
+            role="group"
+            aria-label="Chart series"
+            className="flex flex-wrap gap-2 px-4 pb-4 pt-1 sm:px-7"
+          >
+            <Button
+              variant={showAssets ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 shadow-none"
+              aria-pressed={showAssets}
+              onClick={() => setShowAssets((value) => !value)}
+            >
+              <span className="size-1.5 rounded-full bg-[var(--chart-1)]" />
+              Assets
+            </Button>
+            <Button
+              variant={showDebts ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 shadow-none"
+              aria-pressed={showDebts}
+              onClick={() => setShowDebts((value) => !value)}
+            >
+              <span className="size-1.5 rounded-full bg-[var(--chart-2)]" />
+              Debts
+            </Button>
+          </div>
+        </TabsContent>
+        <TabsContent value="LIST" className="mt-4">
+          <HistoryList data={visibleHistory.toReversed()} />
+        </TabsContent>
+      </Tabs>
+
+      <div className="grid grid-cols-2 divide-x border-t bg-muted/25">
+        <SnapshotLink
+          href="/dashboard/assets"
+          label="Assets"
+          value={latest.totalAssets}
+        />
+        <SnapshotLink
+          href="/dashboard/debts"
+          label="Debts"
+          value={latest.totalDebts}
+        />
+      </div>
+    </section>
+  );
+}
+
+function SnapshotLink({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value: Prisma.Decimal;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group min-w-0 px-3 py-3.5 transition-colors hover:bg-muted focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-7"
+    >
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        {label}
+        <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
+      </span>
+      <RoundedCurrency
+        value={value}
+        className="mt-0.5 block break-words text-sm font-medium"
+      />
+    </Link>
   );
 }
 
 function HistoryList({ data }: { data: Overview["netWorthHistory"] }) {
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <ul className="divide-y border-t">
       {data.map((snapshot, index) => {
         const previous = data[index + 1];
         const change = previous
@@ -352,24 +352,19 @@ function HistoryList({ data }: { data: Overview["netWorthHistory"] }) {
           : undefined;
 
         return (
-          <div
+          <li
             key={snapshot.id}
             className={cn(
-              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-4 py-2 last:border-b-0 md:grid-cols-[minmax(9rem,1fr)_1fr_1fr_1fr_1fr]",
-              index === 0 && "bg-blue-500/[0.04]",
+              "grid grid-cols-3 items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(7rem,1fr)_repeat(4,minmax(0,1fr))] sm:px-7",
+              index === 0 && "bg-muted/25",
             )}
           >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <HistoryDot latest={index === 0} accent="blue" />
-              <span className="text-sm font-medium">
-                {format(snapshot.timestamp, "MMM yyyy")}
-              </span>
-              {index === 0 && (
-                <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                  Latest
-                </span>
-              )}
-            </div>
+            <p className="col-span-2 text-sm font-medium sm:col-span-1">
+              {format(snapshot.timestamp, "MMM yyyy")}
+            </p>
+            <p className="min-w-0 break-words text-right text-sm font-medium sm:order-last">
+              <RoundedCurrency value={snapshot.netValue} />
+            </p>
             <HistoryMetric
               label="Assets"
               value={<RoundedCurrency value={snapshot.totalAssets} />}
@@ -384,45 +379,29 @@ function HistoryList({ data }: { data: Overview["netWorthHistory"] }) {
                 change ? (
                   <RoundedCurrency
                     value={change}
-                    options={{ signDisplay: "always" }}
+                    options={{ signDisplay: "exceptZero" }}
                     className={cn(
-                      change.gte(0)
-                        ? "text-financial-positive"
-                        : "text-financial-negative",
+                      change.gt(0) && "text-financial-positive",
+                      change.lt(0) && "text-financial-negative",
                     )}
                   />
                 ) : (
-                  <span className="text-muted-foreground">Starting value</span>
+                  "–"
                 )
               }
             />
-            <div className="text-right">
-              <RoundedCurrency value={snapshot.netValue} className="text-sm" />
-              {change && (
-                <RoundedCurrency
-                  value={change}
-                  options={{ signDisplay: "always" }}
-                  className={cn(
-                    "block text-xs md:hidden",
-                    change.gte(0)
-                      ? "text-financial-positive"
-                      : "text-financial-negative",
-                  )}
-                />
-              )}
-            </div>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
 function HistoryMetric({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="hidden md:block">
+    <div className="min-w-0">
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <div className="mt-0.5 text-sm">{value}</div>
+      <div className="mt-0.5 break-words text-sm">{value}</div>
     </div>
   );
 }
@@ -430,103 +409,118 @@ function HistoryMetric({ label, value }: { label: string; value: ReactNode }) {
 function AllocationCard({ data }: { data: Overview }) {
   const [type, setType] = useState<AllocationType>("asset");
   const items = type === "asset" ? data.assetByCategory : data.debtByCategory;
+
   return (
-    <Card className="min-w-0 overflow-hidden shadow-none">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-        <div className="min-w-0">
-          <CardTitle>Allocation</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            As of {format(data.latestNetWorth!.timestamp, "d MMM yyyy")}
-          </p>
-        </div>
-        <div className="flex shrink-0 rounded-md border p-0.5">
+    <section
+      aria-labelledby="net-worth-allocation-heading"
+      className="min-w-0 rounded-2xl border bg-card"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
+        <h2 id="net-worth-allocation-heading" className="text-sm font-semibold">
+          Allocation
+        </h2>
+        <div
+          role="group"
+          aria-label="Allocation type"
+          className="flex rounded-lg bg-muted p-0.5"
+        >
           {(["asset", "debt"] as const).map((option) => (
             <Button
               key={option}
-              variant={type === option ? "secondary" : "ghost"}
+              variant="ghost"
               size="sm"
-              className="h-7 capitalize"
+              className={cn(
+                "h-7 px-2.5 text-muted-foreground",
+                type === option &&
+                  "bg-background text-foreground shadow-sm hover:bg-background",
+              )}
+              aria-pressed={type === option}
               onClick={() => setType(option)}
             >
-              {option}s
+              {option === "asset" ? "Assets" : "Debts"}
             </Button>
           ))}
         </div>
-      </CardHeader>
-      <CardContent className="min-w-0">
-        {items.length ? (
-          <div className="space-y-2">
-            {items.map((item) => {
-              const percentage = Math.min(
-                100,
-                item.percentage.times(100).toNumber(),
-              );
-              const accent = getHoldingAccent(item.category, type);
-
-              return (
-                <div
-                  key={item.category}
-                  className="relative min-w-0 overflow-hidden rounded-xl border bg-muted/15"
-                >
+      </div>
+      {items.length ? (
+        <ul className="divide-y">
+          {items.map((item) => {
+            const barWidth = Math.max(
+              0,
+              Math.min(100, item.percentage.times(100).toNumber()),
+            );
+            return (
+              <li
+                key={item.category}
+                className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)] items-center gap-3 px-4 py-3 sm:px-5"
+              >
+                <HoldingIcon category={item.category} type={type} neutral />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {item.category}
+                  </p>
                   <div
                     aria-hidden="true"
-                    className="absolute inset-y-0 left-0 transition-[width] duration-500"
-                    style={{
-                      width: `${percentage}%`,
-                      backgroundColor: `color-mix(in srgb, ${accent} 12%, transparent)`,
-                    }}
-                  />
-                  <div className="relative flex items-center gap-3 px-3 py-2.5">
-                    <HoldingIcon category={item.category} type={type} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {item.category}
-                    </span>
-                    <div className="grid max-w-[55%] shrink-0 grid-cols-[minmax(0,auto)_2.25rem] items-baseline gap-1.5">
-                      <RoundedCurrency
-                        value={item.value}
-                        className="overflow-hidden text-ellipsis whitespace-nowrap text-right text-sm"
-                      />
-                      <Percentage
-                        value={item.percentage}
-                        className="w-9 text-right text-[11px] text-muted-foreground"
-                      />
-                    </div>
+                    className="mt-1.5 h-1 max-w-xs overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-muted-foreground/60"
+                      style={{ width: `${barWidth}%` }}
+                    />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No {type}s in this snapshot
-          </p>
-        )}
-      </CardContent>
-    </Card>
+                <div className="max-w-32 break-words text-right sm:max-w-52">
+                  <RoundedCurrency
+                    value={item.value}
+                    className="block text-sm font-medium"
+                  />
+                  <Percentage
+                    value={item.percentage}
+                    className="block text-xs text-muted-foreground"
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+          No {type}s in this snapshot
+        </p>
+      )}
+    </section>
   );
 }
 
 function ChangesCard({ data }: { data: Overview }) {
   return (
-    <Card className="min-w-0 overflow-hidden shadow-none">
-      <CardHeader>
-        <CardTitle>What changed</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          {data.previousNetWorth
-            ? `Since ${format(data.previousNetWorth.timestamp, "d MMM yyyy")}`
-            : "A comparison appears after your next snapshot"}
-        </p>
-      </CardHeader>
-      <CardContent className="p-0">
-        {data.holdingChanges.length ? (
-          <div className="divide-y">
-            {data.holdingChanges.map((item) => (
+    <section
+      aria-labelledby="net-worth-changes-heading"
+      className="min-w-0 rounded-2xl border bg-card"
+    >
+      <div className="border-b px-4 py-3.5 sm:px-5">
+        <h2 id="net-worth-changes-heading" className="text-sm font-semibold">
+          What changed
+        </h2>
+        {data.previousNetWorth && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Since {format(data.previousNetWorth.timestamp, "d MMM yyyy")}
+          </p>
+        )}
+      </div>
+      {data.holdingChanges.length ? (
+        <ul className="divide-y">
+          {data.holdingChanges.map((item) => (
+            <li key={`${item.kind}-${item.id}`}>
               <Link
-                key={`${item.kind}-${item.id}`}
                 href={`/dashboard/${item.kind === "asset" ? "assets" : "debts"}/${item.id}`}
-                className="flex min-w-0 items-center gap-3 overflow-hidden px-4 py-3 transition-colors hover:bg-muted/40 sm:px-6"
+                className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
               >
-                <HoldingIcon category={item.category} type={item.kind} />
+                <HoldingIcon
+                  category={item.category}
+                  type={item.kind}
+                  neutral
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
                     {item.name}
@@ -537,36 +531,36 @@ function ChangesCard({ data }: { data: Overview }) {
                 </span>
                 <RoundedCurrency
                   value={item.change}
-                  options={{ signDisplay: "always" }}
+                  options={{ signDisplay: "exceptZero" }}
                   className={cn(
-                    "max-w-[45%] shrink-0 overflow-hidden text-ellipsis whitespace-nowrap text-right text-sm font-medium",
+                    "max-w-[45%] shrink-0 break-words text-right text-sm font-medium",
                     item.change.gt(0)
                       ? "text-financial-positive"
                       : "text-financial-negative",
                   )}
                 />
               </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center py-10 text-center text-sm text-muted-foreground">
-            <Landmark className="mb-3 size-6" />
-            <p>No holding changes to show</p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+          {data.previousNetWorth
+            ? "No holding changes to show."
+            : "A comparison appears after your next snapshot."}
+        </p>
+      )}
+    </section>
   );
 }
 
 function PageSkeleton() {
   return (
-    <div className="space-y-5">
-      <Skeleton className="h-72 rounded-xl" />
-      <Skeleton className="h-80 rounded-xl" />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="h-80 rounded-xl" />
+    <div role="status" aria-label="Loading net worth" className="space-y-4">
+      <Skeleton className="h-[26rem] rounded-2xl" />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl" />
       </div>
     </div>
   );
