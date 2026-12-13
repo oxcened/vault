@@ -11,7 +11,7 @@ import { AddTransactionDropdown } from "~/components/add-transaction-dropdown";
 import { RecentTransactionTable } from "~/components/transactionTable/recent-transaction-table";
 import { CalendarClock, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { format, subMonths } from "date-fns";
+import { subMonths } from "date-fns";
 import { WhatChanged } from "./WhatChanged";
 import { toMonthTimestamp } from "~/utils/date";
 
@@ -19,6 +19,7 @@ export default function OverviewPage() {
   const { data, isPending, refetch } = api.dashboard.getSummary.useQuery();
   const utils = api.useUtils();
   const { data: schedules = [] } = api.recurringTransaction.getAll.useQuery();
+  const { data: balances = [] } = api.monthEnd.getBalanceReviews.useQuery();
   const { data: monthlyUpdate } = api.monthEnd.get.useQuery({
     month: toMonthTimestamp(subMonths(new Date(), 1)),
   });
@@ -51,7 +52,17 @@ export default function OverviewPage() {
       ).length
     : 0;
 
-  const hasAttention = attentionCount > 0 || marketDataAttentionCount > 0;
+  const monthlyReviewSummary = [
+    balances.length > 0
+      ? `${balances.length} ${balances.length === 1 ? "balance" : "balances"}`
+      : "",
+    marketDataAttentionCount > 0
+      ? `${marketDataAttentionCount} market ${marketDataAttentionCount === 1 ? "value" : "values"}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const hasAttention = attentionCount > 0 || Boolean(monthlyReviewSummary);
   const hasChanges =
     (data?.holdingChanges.length ?? 0) > 0 ||
     (data?.cashFlowChanges.length ?? 0) > 0;
@@ -118,7 +129,7 @@ export default function OverviewPage() {
                         Needs attention
                       </h2>
                       <div className="divide-y">
-                        {marketDataAttentionCount > 0 && (
+                        {monthlyReviewSummary && (
                           <Link
                             href="/dashboard/monthly-update"
                             className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 sm:px-5"
@@ -128,16 +139,10 @@ export default function OverviewPage() {
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-medium">
-                                {marketDataAttentionCount} market data update
-                                {marketDataAttentionCount === 1
-                                  ? " is"
-                                  : "s are"}{" "}
-                                due
+                                Monthly update
                               </span>
                               <span className="block text-xs text-muted-foreground">
-                                Confirm{" "}
-                                {format(subMonths(new Date(), 1), "MMMM")}{" "}
-                                closing values
+                                {monthlyReviewSummary} to review
                               </span>
                             </span>
                             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

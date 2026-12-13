@@ -109,6 +109,7 @@ export default function AssetDetailPage() {
     void refetch();
     void refetchHistory();
     void utils.netWorthOverview.get.invalidate();
+    void utils.monthEnd.getBalanceReviews.invalidate();
     void utils.dashboard.getSummary.invalidate();
     void utils.netWorthAsset.getAll.invalidate();
     void utils.netWorth.getAll.invalidate();

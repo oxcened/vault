@@ -123,6 +123,7 @@ model NetWorthAsset {
   updatedAt   DateTime                @updatedAt
   createdById String
   archivedAt  DateTime?
+  balanceReviewedAt DateTime?
   isLiquid    Boolean                 @default(false)
   includeInFire Boolean                @default(false)
   createdBy   User                    @relation(fields: [createdById], references: [id], onDelete: Cascade)
@@ -152,6 +153,7 @@ model NetWorthDebt {
   updatedAt   DateTime               @updatedAt
   createdById String
   archivedAt  DateTime?
+  balanceReviewedAt DateTime?
   createdBy   User                   @relation(fields: [createdById], references: [id], onDelete: Cascade)
   quantities  NetWorthDebtQuantity[]
   category    NetWorthCategory       @relation(fields: [categoryId], references: [id])

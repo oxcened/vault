@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { format, subMonths } from "date-fns";
 import {
   ArrowRightLeft,
+  ArrowUpRight,
   Check,
   Circle,
   CircleDollarSign,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { HoldingIcon } from "~/components/holdings/holding-icon";
 import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { AmountInput } from "~/components/ui/amount-input";
 import { Button } from "~/components/ui/button";
@@ -24,7 +27,7 @@ import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { toMonthTimestamp } from "~/utils/date";
+import { formatDate, toMonthTimestamp } from "~/utils/date";
 
 type UpdateData = RouterOutputs["monthEnd"]["get"];
 
@@ -47,37 +50,134 @@ export default function MonthEndPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-6 p-5 md:py-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-500">
-              Data maintenance
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              Monthly update
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Update the market data used to value your finances.
-            </p>
-          </div>
-          <MonthPicker
-            value={month}
-            maxMonth={latestClosableMonth}
-            className="w-full sm:w-auto"
-            onChange={setMonth}
-          />
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Monthly update
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review balances and confirm closing market values.
+          </p>
         </div>
 
-        {isPending ? (
-          <div className="space-y-4">
-            <Skeleton className="h-24 rounded-2xl" />
-            <Skeleton className="h-64 rounded-2xl" />
-            <Skeleton className="h-64 rounded-2xl" />
+        <BalanceReviews />
+
+        <section aria-labelledby="market-data-heading" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="market-data-heading" className="font-semibold">
+              Market data
+            </h2>
+            <MonthPicker
+              value={month}
+              maxMonth={latestClosableMonth}
+              className="w-full sm:w-auto"
+              onChange={setMonth}
+            />
           </div>
-        ) : data ? (
-          <UpdateForm key={month.toISOString()} month={month} data={data} />
-        ) : null}
+          {isPending ? (
+            <div className="space-y-4">
+              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-64 rounded-2xl" />
+              <Skeleton className="h-64 rounded-2xl" />
+            </div>
+          ) : data ? (
+            <UpdateForm key={month.toISOString()} month={month} data={data} />
+          ) : null}
+        </section>
       </main>
     </>
+  );
+}
+
+function BalanceReviews() {
+  const {
+    data: balances = [],
+    isPending,
+    isError,
+  } = api.monthEnd.getBalanceReviews.useQuery();
+  const utils = api.useUtils();
+  const confirmBalance = api.monthEnd.confirmBalance.useMutation({
+    onSuccess: async () => {
+      await utils.monthEnd.getBalanceReviews.invalidate();
+      toast.success("Balance confirmed for this month.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  return (
+    <section
+      id="balances"
+      aria-labelledby="balance-reviews-heading"
+      className="scroll-mt-4 overflow-hidden rounded-2xl border bg-card"
+    >
+      <div className="border-b px-4 py-3.5 sm:px-5">
+        <h2 id="balance-reviews-heading" className="font-semibold">
+          Balances
+        </h2>
+      </div>
+      {isPending ? (
+        <div className="px-4 py-3 sm:px-5">
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : balances.length ? (
+        <ul className="divide-y">
+          {balances.map((balance) => (
+            <li
+              key={`${balance.kind}-${balance.id}`}
+              className="flex items-center gap-2 pr-4 sm:pr-5"
+            >
+              <Link
+                href={`/dashboard/${balance.kind === "asset" ? "assets" : "debts"}/${balance.id}`}
+                className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+              >
+                <HoldingIcon
+                  category={balance.category}
+                  type={balance.kind}
+                  neutral
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {balance.name}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Balance from{" "}
+                    {formatDate({
+                      date: balance.timestamp,
+                      options: {
+                        month: "short",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      },
+                    })}
+                  </span>
+                </span>
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 shadow-none"
+                aria-label={`Still correct: ${balance.name}`}
+                disabled={confirmBalance.isPending}
+                onClick={() =>
+                  confirmBalance.mutate({ id: balance.id, kind: balance.kind })
+                }
+              >
+                Still correct
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+          {isError
+            ? "Couldn’t load balances to review."
+            : "No balances to review."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -141,6 +241,7 @@ function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
       toast.success(`${format(month, "MMMM yyyy")} closing values saved.`);
       await Promise.all([
         utils.monthEnd.get.invalidate(),
+        utils.monthEnd.getBalanceReviews.invalidate(),
         utils.stockPrice.getAll.invalidate(),
         utils.stockTicker.getAll.invalidate(),
         utils.exchangeRate.getAll.invalidate(),
@@ -182,16 +283,9 @@ function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
 
   if (total === 0) {
     return (
-      <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
-        <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
-          <Check className="size-5" />
-        </span>
-        <h2 className="font-medium">Nothing to update</h2>
-        <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          No market data was maintained in the previous month, so there is no
-          update queue for {format(month, "MMMM yyyy")}.
-        </p>
-      </div>
+      <p className="rounded-2xl border bg-card px-4 py-4 text-sm text-muted-foreground sm:px-5">
+        No market data to update for {format(month, "MMMM yyyy")}.
+      </p>
     );
   }
 

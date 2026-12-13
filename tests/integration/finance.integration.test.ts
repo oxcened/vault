@@ -387,3 +387,77 @@ describe("month-end market data", () => {
     expect(history.items[0]?.valueInTarget.toNumber()).toBe(220);
   });
 });
+
+describe("net worth balance review", () => {
+  it("clears confirmed balances for the month without changing valuations", async () => {
+    const owner = await db.user.create({
+      data: { email: "balance-review-integration@example.invalid" },
+    });
+    const asset = await db.netWorthAsset.create({
+      data: {
+        createdById: owner.id,
+        categoryId: holdingCategory,
+        name: "Savings",
+        currency: "EUR",
+        quantities: { create: { timestamp, quantity: 4000 } },
+      },
+    });
+    const debt = await db.netWorthDebt.create({
+      data: {
+        createdById: owner.id,
+        categoryId: holdingCategory,
+        name: "Loan",
+        currency: "EUR",
+        quantities: { create: { timestamp, quantity: 1200 } },
+      },
+    });
+    const snapshot = await db.netWorth.create({
+      data: {
+        createdById: owner.id,
+        timestamp,
+        totalAssets: 4000,
+        totalDebts: 1200,
+        netValue: 2800,
+      },
+    });
+
+    const monthEnd = caller(monthEndRouter, owner.id);
+    const before = await monthEnd.getBalanceReviews();
+    expect(before).toHaveLength(2);
+    await expect(
+      caller(monthEndRouter, bob).confirmBalance({
+        kind: "asset",
+        id: asset.id,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await monthEnd.confirmBalance({ kind: "asset", id: asset.id });
+    expect((await monthEnd.getBalanceReviews()).map(({ id }) => id)).toEqual([
+      debt.id,
+    ]);
+    await monthEnd.confirmBalance({ kind: "debt", id: debt.id });
+    const after = await monthEnd.getBalanceReviews();
+    expect(after).toHaveLength(0);
+    expect(
+      await db.netWorth.findUnique({ where: { id: snapshot.id } }),
+    ).toEqual(snapshot);
+    expect(
+      await db.netWorthAssetQuantity.count({
+        where: { netWorthAssetId: asset.id },
+      }),
+    ).toBe(1);
+    expect(
+      await db.netWorthDebtQuantity.count({
+        where: { netWorthDebtId: debt.id },
+      }),
+    ).toBe(1);
+
+    await db.netWorthAsset.update({
+      where: { id: asset.id },
+      data: { balanceReviewedAt: timestamp },
+    });
+    expect((await monthEnd.getBalanceReviews()).map(({ id }) => id)).toEqual([
+      asset.id,
+    ]);
+  });
+});

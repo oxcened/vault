@@ -50,6 +50,7 @@ const compactCurrency = new Intl.NumberFormat(undefined, {
 
 export default function NetWorthPage() {
   const { data, isPending } = api.netWorthOverview.get.useQuery();
+  const { data: balances = [] } = api.monthEnd.getBalanceReviews.useQuery();
 
   return (
     <main className="flex-1 bg-muted/35">
@@ -64,6 +65,19 @@ export default function NetWorthPage() {
           ) : data?.latestNetWorth ? (
             <>
               <NetWorthCard data={data} latest={data.latestNetWorth} />
+              {balances.length > 0 && (
+                <Link
+                  href="/dashboard/monthly-update#balances"
+                  className="flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3.5 text-sm font-medium transition-colors hover:bg-muted/40 sm:px-5"
+                >
+                  {balances.length}{" "}
+                  {balances.length === 1 ? "balance" : "balances"} to review
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                </Link>
+              )}
               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
                 <AllocationCard data={data} />
                 <ChangesCard data={data} />

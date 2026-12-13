@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { subMonths } from "date-fns";
+import { endOfMonth, subMonths } from "date-fns";
+import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { appEmitter } from "~/server/eventBus";
@@ -129,6 +130,97 @@ export const monthEndRouter = createTRPCRouter({
       }),
     };
   }),
+
+  getBalanceReviews: protectedProcedure.query(async ({ ctx }) => {
+    const now = new Date();
+    const latestSnapshot = await ctx.db.netWorth.findFirst({
+      where: {
+        createdById: ctx.session.user.id,
+        timestamp: { lte: endOfMonth(now) },
+      },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true },
+    });
+    if (!latestSnapshot) return [];
+
+    const currentMonth = toMonthTimestamp(now);
+    const previousMonth = new Date(currentMonth);
+    previousMonth.setUTCMonth(previousMonth.getUTCMonth() - 1);
+    const where = {
+      createdById: ctx.session.user.id,
+      archivedAt: null,
+      OR: [
+        { balanceReviewedAt: null },
+        { balanceReviewedAt: { lt: currentMonth } },
+      ],
+    };
+    const select = {
+      id: true,
+      name: true,
+      category: { select: { name: true } },
+      quantities: {
+        where: {
+          timestamp: { lt: toNextMonthTimestamp(latestSnapshot.timestamp) },
+        },
+        orderBy: { timestamp: "desc" as const },
+        take: 1,
+        select: { timestamp: true, quantity: true },
+      },
+    };
+    const [assets, debts] = await Promise.all([
+      ctx.db.netWorthAsset.findMany({
+        where: { ...where, tickerId: null },
+        select,
+      }),
+      ctx.db.netWorthDebt.findMany({ where, select }),
+    ]);
+
+    return [
+      ...assets.map((asset) => ({ ...asset, kind: "asset" as const })),
+      ...debts.map((debt) => ({ ...debt, kind: "debt" as const })),
+    ]
+      .flatMap(({ id, name, category, kind, quantities: [balance] }) =>
+        balance &&
+        balance.timestamp < previousMonth &&
+        !balance.quantity.isZero()
+          ? [
+              {
+                id,
+                name,
+                category: category.name,
+                kind,
+                timestamp: balance.timestamp,
+              },
+            ]
+          : [],
+      )
+      .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+  }),
+
+  confirmBalance: protectedProcedure
+    .input(z.object({ id: z.string().min(1), kind: z.enum(["asset", "debt"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const where = {
+        id: input.id,
+        createdById: ctx.session.user.id,
+        archivedAt: null,
+      };
+      const data = { balanceReviewedAt: new Date() };
+      const result =
+        input.kind === "asset"
+          ? await ctx.db.netWorthAsset.updateMany({
+              where: { ...where, tickerId: null },
+              data,
+            })
+          : await ctx.db.netWorthDebt.updateMany({ where, data });
+
+      if (!result.count) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Balance unavailable for review.",
+        });
+      }
+    }),
 
   save: protectedProcedure
     .input(
