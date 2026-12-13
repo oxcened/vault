@@ -41,23 +41,27 @@ type Props = {
   update: (patch: Partial<Scenario>) => void;
 };
 export function ScenarioForm({ s, data, update }: Props) {
-  const field = (label: string, property: keyof Scenario, monetary = false) => (
+  const field = (
+    label: string,
+    property: Exclude<keyof Scenario, "phases" | "events" | "nominal">,
+    monetary = false,
+  ) => (
     <div className="space-y-1.5">
-      <Label htmlFor={String(property)}>{label}</Label>
+      <Label htmlFor={property}>{label}</Label>
       {monetary ? (
         <AmountInput
-          id={String(property)}
-          value={String(s?.[property] ?? "")}
+          id={property}
+          value={s[property]}
           currency={APP_CURRENCY}
           maxFractionDigits={getCurrencyFractionDigits(APP_CURRENCY)}
           onValueChange={(value) => update({ [property]: value })}
         />
       ) : (
         <Input
-          id={String(property)}
+          id={property}
           type="number"
           step="any"
-          value={String(s?.[property] ?? "")}
+          value={s[property]}
           onChange={(event) => update({ [property]: event.target.value })}
         />
       )}
@@ -65,14 +69,20 @@ export function ScenarioForm({ s, data, update }: Props) {
   );
   const setPhase = (index: number, patch: Partial<Phase>) =>
     update({
-      phases: s!.phases.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      phases: s.phases.map((p, i) => (i === index ? { ...p, ...patch } : p)),
     });
   const setEvent = (index: number, patch: Partial<Event>) =>
     update({
-      events: s!.events.map((e, i) => (i === index ? { ...e, ...patch } : e)),
+      events: s.events.map((e, i) => (i === index ? { ...e, ...patch } : e)),
     });
   return (
-    <section className="space-y-4">
+    <section
+      aria-labelledby="assumptions-heading"
+      className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5"
+    >
+      <h2 id="assumptions-heading" className="text-sm font-semibold">
+        Assumptions
+      </h2>
       <div className="space-y-1.5">
         <Label htmlFor="name">Scenario name</Label>
         <Input
@@ -236,7 +246,7 @@ export function ScenarioForm({ s, data, update }: Props) {
             Phases run in order. Each starts when its condition is met.
           </p>
           {s.phases.map((phase, i) => (
-            <div key={i} className="space-y-2 rounded-lg border p-3">
+            <div key={i} className="space-y-2 rounded-lg bg-muted/45 p-3">
               <div className="flex justify-between">
                 <span className="text-sm">Phase {i + 1}</span>
                 <Button
@@ -364,7 +374,7 @@ export function ScenarioForm({ s, data, update }: Props) {
             negative changes to end them.
           </p>
           {s.events.map((event, i) => (
-            <div key={i} className="mt-3 space-y-2 rounded-lg border p-3">
+            <div key={i} className="mt-3 space-y-2 rounded-lg bg-muted/45 p-3">
               <div className="flex justify-between">
                 <span>Event {i + 1}</span>
                 <Button
