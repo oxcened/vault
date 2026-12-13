@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { lastDayOfMonth } from "date-fns";
 import { api } from "~/trpc/react";
+import { toMonthTimestamp, toPreviousMonthTimestamp } from "~/utils/date";
+import { DECIMAL_ZERO } from "~/utils/number";
 import NewDebtDialog from "./NewDebtDialog";
 import { toast } from "sonner";
 import NetWorthHoldings, {
@@ -12,18 +13,18 @@ import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { useRouter } from "next/navigation";
 
 export default function DebtsPage() {
-  const [date, setDate] = useState(
-    new Date(
-      Date.UTC(
-        new Date().getUTCFullYear(),
-        new Date().getUTCMonth(),
-        new Date().getUTCDate(),
-      ),
-    ),
-  );
+  const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
+  const previousMonth = toPreviousMonthTimestamp(date);
   const { data = [], isPending } = api.netWorthDebt.getAll.useQuery({
     date,
   });
+
+  const { data: previousHoldings } = api.netWorthDebt.getAll.useQuery({
+    date: previousMonth,
+  });
+  const previousTotal = previousHoldings
+    ?.filter((row) => !row.debtArchivedAt)
+    .reduce((total, row) => total.plus(row.valueInTarget), DECIMAL_ZERO);
 
   const { mutate: deleteDebt } = api.netWorthDebt.delete.useMutation({
     onSuccess: () => {
@@ -98,7 +99,9 @@ export default function DebtsPage() {
         holdingLabelPlural="Debts"
         type="debt"
         date={date}
-        onDateChange={(month) => setDate(lastDayOfMonth(month))}
+        onDateChange={setDate}
+        previousMonth={previousMonth}
+        previousTotal={previousTotal}
         onNewHolding={() => setNewDialog(true)}
         onEditHolding={handleEdit}
         onDeleteHolding={handleDelete}

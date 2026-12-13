@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { lastDayOfMonth } from "date-fns";
 import { api } from "~/trpc/react";
+import { toMonthTimestamp, toPreviousMonthTimestamp } from "~/utils/date";
+import { DECIMAL_ZERO } from "~/utils/number";
 import NewAssetDialog from "./NewAssetDialog";
 import { toast } from "sonner";
 import NetWorthHoldings, {
@@ -12,19 +13,19 @@ import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import EditAssetDialog from "./EditAssetDialog";
 
 export default function AssetsPage() {
-  const [date, setDate] = useState(
-    new Date(
-      Date.UTC(
-        new Date().getUTCFullYear(),
-        new Date().getUTCMonth(),
-        new Date().getUTCDate(),
-      ),
-    ),
-  );
+  const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
+  const previousMonth = toPreviousMonthTimestamp(date);
   const { data = [], isFetching } = api.netWorthAsset.getAll.useQuery(
     { date },
     { refetchOnMount: "always" },
   );
+
+  const { data: previousHoldings } = api.netWorthAsset.getAll.useQuery({
+    date: previousMonth,
+  });
+  const previousTotal = previousHoldings
+    ?.filter((row) => !row.assetArchivedAt)
+    .reduce((total, row) => total.plus(row.valueInTarget), DECIMAL_ZERO);
 
   const { mutate: deleteAsset } = api.netWorthAsset.delete.useMutation({
     onSuccess: () => {
@@ -96,7 +97,9 @@ export default function AssetsPage() {
         holdingLabelPlural="Assets"
         type="asset"
         date={date}
-        onDateChange={(month) => setDate(lastDayOfMonth(month))}
+        onDateChange={setDate}
+        previousMonth={previousMonth}
+        previousTotal={previousTotal}
         onNewHolding={() => setNewDialog(true)}
         onEditHolding={handleEdit}
         onDeleteHolding={handleDelete}

@@ -5,7 +5,9 @@ import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Archive, ArrowLeft, Plus } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { RoundedCurrency } from "~/components/ui/number";
+import { Percentage, RoundedCurrency } from "~/components/ui/number";
+import { formatDate } from "~/utils/date";
+import { cn } from "~/lib/utils";
 import { DECIMAL_ZERO } from "~/utils/number";
 import { api } from "~/trpc/react";
 import type Decimal from "decimal.js";
@@ -54,6 +56,8 @@ export type NetWorthHoldingsProps<T> = {
   holdingLabelPlural: string;
   type: "asset" | "debt";
   date?: Date;
+  previousMonth?: Date;
+  previousTotal?: Decimal;
   onDateChange?: (date: Date) => void;
   onNewHolding?: () => void;
   onEditHolding: (holding: T) => void;
@@ -70,6 +74,8 @@ export default function NetWorthHoldings<T extends Holding>({
   holdingLabelPlural,
   type,
   date,
+  previousMonth,
+  previousTotal,
   onDateChange,
   onNewHolding,
   onEditHolding,
@@ -96,6 +102,12 @@ export default function NetWorthHoldings<T extends Holding>({
     (prev, curr) => (curr.valueInTarget ? prev.plus(curr.valueInTarget) : prev),
     DECIMAL_ZERO,
   );
+  const change = previousTotal ? total.minus(previousTotal) : undefined;
+  const trend =
+    change && previousTotal && !previousTotal.isZero()
+      ? change.div(previousTotal.abs())
+      : undefined;
+  const favorableChange = type === "debt" ? change?.lt(0) : change?.gt(0);
   const title = archivedOnly
     ? `Archived ${holdingLabelPlural.toLocaleLowerCase()}`
     : holdingLabelPlural;
@@ -150,6 +162,43 @@ export default function NetWorthHoldings<T extends Holding>({
                     <RoundedCurrency value={total} />
                   </p>
                 ))}
+              {!archivedOnly && !isFetching && change && previousMonth && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  <span
+                    className={cn(
+                      "font-medium",
+                      !change.isZero() &&
+                        (favorableChange
+                          ? "text-financial-positive"
+                          : "text-financial-negative"),
+                    )}
+                  >
+                    <RoundedCurrency
+                      value={change}
+                      options={{ signDisplay: "exceptZero" }}
+                    />
+                    {trend && (
+                      <>
+                        {" ("}
+                        <Percentage
+                          value={trend}
+                          options={{
+                            signDisplay: "exceptZero",
+                            maximumFractionDigits: 1,
+                          }}
+                          sensitive
+                        />
+                        {")"}
+                      </>
+                    )}
+                  </span>
+                  {type === "debt" ? " owed vs " : " vs "}
+                  {formatDate({
+                    date: previousMonth,
+                    options: { month: "long", timeZone: "UTC" },
+                  })}
+                </p>
+              )}
             </section>
 
             {isFetching || isLoadingCategories ? (
