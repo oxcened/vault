@@ -5,13 +5,11 @@ import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
-  CreditCard,
   Flame,
   LayoutDashboard,
   ReceiptText,
   RefreshCw,
   SettingsIcon,
-  TrendingUp,
   Wallet,
   WalletCards,
 } from "lucide-react";
@@ -69,27 +67,15 @@ const navigation = {
       iconClassName: "text-sidebar-foreground",
       activeClassName:
         "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
-    },
-    {
-      title: "Assets",
-      url: "/dashboard/assets",
-      icon: TrendingUp,
-      iconClassName: "text-sidebar-foreground",
-      activeClassName:
-        "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
+      children: [
+        { title: "Assets", url: "/dashboard/assets" },
+        { title: "Debts", url: "/dashboard/debts" },
+      ],
     },
     {
       title: "FIRE simulator",
       url: "/dashboard/fire",
       icon: Flame,
-      iconClassName: "text-sidebar-foreground",
-      activeClassName:
-        "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
-    },
-    {
-      title: "Debts",
-      url: "/dashboard/debts",
-      icon: CreditCard,
       iconClassName: "text-sidebar-foreground",
       activeClassName:
         "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",

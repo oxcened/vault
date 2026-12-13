@@ -70,15 +70,18 @@ export default function NetWorthPage() {
               </div>
             </>
           ) : (
-            <section className="rounded-2xl border bg-card px-4 py-6 sm:px-7">
-              <h1 className="text-sm font-medium text-muted-foreground">
-                Net worth
-              </h1>
-              <p className="mt-4 text-sm text-muted-foreground">
-                {data
-                  ? "You don’t have a net worth history yet."
-                  : "Couldn’t load your net worth."}
-              </p>
+            <section className="overflow-hidden rounded-2xl border bg-card">
+              <div className="px-4 py-6 sm:px-7">
+                <h1 className="text-sm font-medium text-muted-foreground">
+                  Net worth
+                </h1>
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {data
+                    ? "You don’t have a net worth history yet."
+                    : "Couldn’t load your net worth."}
+                </p>
+              </div>
+              <HoldingsLinks />
             </section>
           )}
         </div>
@@ -300,19 +303,25 @@ function NetWorthCard({
         </TabsContent>
       </Tabs>
 
-      <div className="grid grid-cols-2 divide-x border-t bg-muted/25">
-        <SnapshotLink
-          href="/dashboard/assets"
-          label="Assets"
-          value={latest.totalAssets}
-        />
-        <SnapshotLink
-          href="/dashboard/debts"
-          label="Debts"
-          value={latest.totalDebts}
-        />
-      </div>
+      <HoldingsLinks latest={latest} />
     </section>
+  );
+}
+
+function HoldingsLinks({ latest }: { latest?: Overview["latestNetWorth"] }) {
+  return (
+    <div className="grid grid-cols-2 divide-x border-t bg-muted/25">
+      <SnapshotLink
+        href="/dashboard/assets"
+        label="Assets"
+        value={latest?.totalAssets}
+      />
+      <SnapshotLink
+        href="/dashboard/debts"
+        label="Debts"
+        value={latest?.totalDebts}
+      />
+    </div>
   );
 }
 
@@ -322,7 +331,7 @@ function SnapshotLink({
   href,
 }: {
   label: string;
-  value: Prisma.Decimal;
+  value?: Prisma.Decimal;
   href: string;
 }) {
   return (
@@ -334,10 +343,12 @@ function SnapshotLink({
         {label}
         <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
       </span>
-      <RoundedCurrency
-        value={value}
-        className="mt-0.5 block break-words text-sm font-medium"
-      />
+      {value && (
+        <RoundedCurrency
+          value={value}
+          className="mt-0.5 block break-words text-sm font-medium"
+        />
+      )}
     </Link>
   );
 }

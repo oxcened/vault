@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { type ReactNode } from "react";
 import { type LucideIcon } from "lucide-react";
 
 import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
@@ -12,6 +13,7 @@ export type SidebarNavLinkProps = {
   iconClassName: string;
   activeClassName: string;
   onNavigate?: () => void;
+  children?: ReactNode;
 };
 
 export function SidebarNavLink({
@@ -22,6 +24,7 @@ export function SidebarNavLink({
   iconClassName,
   activeClassName,
   onNavigate,
+  children,
 }: SidebarNavLinkProps) {
   return (
     <SidebarMenuItem>
@@ -46,6 +49,7 @@ export function SidebarNavLink({
           <span>{title}</span>
         </Link>
       </SidebarMenuButton>
+      {children}
     </SidebarMenuItem>
   );
 }

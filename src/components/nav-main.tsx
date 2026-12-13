@@ -2,12 +2,16 @@
 
 import { type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 
 import { SidebarNavLink } from "~/components/sidebar-nav-link";
 import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   useSidebar,
 } from "~/components/ui/sidebar";
 
@@ -17,6 +21,7 @@ type NavItem = {
   icon: LucideIcon;
   iconClassName: string;
   activeClassName: string;
+  children?: { title: string; url: string }[];
 };
 
 export type NavMainProps = {
@@ -30,7 +35,7 @@ function isCurrentPath(pathname: string, url: string) {
 
 export function NavMain({ primaryItems }: NavMainProps) {
   const pathname = usePathname();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const handleNavigate = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -44,18 +49,56 @@ export function NavMain({ primaryItems }: NavMainProps) {
         Vault
       </SidebarGroupLabel>
       <SidebarMenu className="gap-1">
-        {primaryItems.map((item) => (
-          <SidebarNavLink
-            key={item.url}
-            title={item.title}
-            href={item.url}
-            icon={item.icon}
-            isActive={item.url === activePrimaryUrl}
-            iconClassName={item.iconClassName}
-            activeClassName={item.activeClassName}
-            onNavigate={handleNavigate}
-          />
-        ))}
+        {primaryItems.map((item) => {
+          const activeChild = item.children?.find(({ url }) =>
+            isCurrentPath(pathname, url),
+          );
+          return (
+            <SidebarNavLink
+              key={item.url}
+              title={item.title}
+              href={item.url}
+              icon={item.icon}
+              isActive={
+                activeChild
+                  ? !isMobile && state === "collapsed"
+                  : item.url === activePrimaryUrl
+              }
+              iconClassName={item.iconClassName}
+              activeClassName={item.activeClassName}
+              onNavigate={handleNavigate}
+            >
+              {item.children && (
+                <SidebarMenuSub className="ml-6">
+                  {item.children.map(({ title, url }) => (
+                    <SidebarMenuSubItem key={url}>
+                      <SidebarMenuSubButton
+                        asChild
+                        size="sm"
+                        isActive={activeChild?.url === url}
+                        className="text-sidebar-foreground/65"
+                      >
+                        <Link
+                          href={url}
+                          aria-current={
+                            activeChild?.url === url
+                              ? pathname === url
+                                ? "page"
+                                : "location"
+                              : undefined
+                          }
+                          onClick={handleNavigate}
+                        >
+                          <span>{title}</span>
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              )}
+            </SidebarNavLink>
+          );
+        })}
       </SidebarMenu>
     </SidebarGroup>
   );

@@ -4,14 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
-  CreditCard,
   Flame,
   LayoutDashboard,
   Menu,
   ReceiptText,
   RefreshCw,
   Settings,
-  TrendingUp,
   Wallet,
   WalletCards,
   type LucideIcon,
@@ -55,7 +53,8 @@ const items: MobileNavItem[] = [
     title: "Net worth",
     href: "/dashboard/net-worth",
     icon: Wallet,
-    isActive: (pathname) => pathname === "/dashboard/net-worth",
+    isActive: (pathname) =>
+      /^\/dashboard\/(net-worth|assets|debts)(?:\/|$)/.test(pathname),
   },
 ];
 
@@ -65,8 +64,6 @@ export function MobileBottomNav() {
     pathname.startsWith("/dashboard/fire") ||
     pathname.startsWith("/dashboard/reserves") ||
     pathname.startsWith("/dashboard/monthly-update") ||
-    pathname.startsWith("/dashboard/assets") ||
-    pathname.startsWith("/dashboard/debts") ||
     pathname.startsWith("/dashboard/settings");
 
   return (
@@ -82,7 +79,13 @@ export function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              aria-current={active ? "page" : undefined}
+              aria-current={
+                active
+                  ? pathname === item.href
+                    ? "page"
+                    : "location"
+                  : undefined
+              }
               className={cn(
                 "relative flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium text-muted-foreground transition-colors",
                 active && "text-foreground",
@@ -138,16 +141,6 @@ export function MobileBottomNav() {
                 title: "Reserves",
                 href: "/dashboard/reserves",
                 icon: WalletCards,
-              },
-              {
-                title: "Assets",
-                href: "/dashboard/assets",
-                icon: TrendingUp,
-              },
-              {
-                title: "Debts",
-                href: "/dashboard/debts",
-                icon: CreditCard,
               },
               {
                 title: "Settings",
