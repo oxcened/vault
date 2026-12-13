@@ -3,6 +3,7 @@
 import { type Prisma } from "@prisma/client";
 import { format } from "date-fns";
 import { APP_CURRENCY } from "~/constants";
+import { usePrivacy } from "~/components/privacy";
 import { cn } from "~/lib/utils";
 
 type FinancialSparklineProps = {
@@ -18,6 +19,7 @@ const HEIGHT = 32;
 const PADDING = 3;
 
 export function FinancialSparkline({ data, label }: FinancialSparklineProps) {
+  const { mode } = usePrivacy();
   if (!data || data.length < 2) return null;
 
   const values = data.map(({ value }) => value.toNumber());
@@ -73,7 +75,7 @@ export function FinancialSparkline({ data, label }: FinancialSparklineProps) {
         >
           <title>
             {format(data[index]!.timestamp, "MMM yyyy")}:{" "}
-            {currencyFormatter.format(values[index]!)}
+            {mode === "off" ? currencyFormatter.format(values[index]!) : "••••"}
           </title>
         </circle>
       ))}

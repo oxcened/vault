@@ -1,109 +1,80 @@
 "use client";
 
-import { ArrowDownUp, ChevronRight } from "lucide-react";
-import Link from "next/link";
-import { api } from "~/trpc/react";
-import { RoundedCurrency } from "~/components/ui/number";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
-import { cn } from "~/lib/utils";
 import { format } from "date-fns";
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+
+import { RoundedCurrency } from "~/components/ui/number";
+import { cn } from "~/lib/utils";
+import { api } from "~/trpc/react";
 import { FinancialSparkline } from "./financial-sparkline";
 
 export function CashFlowCard() {
   const { data } = api.dashboard.getSummary.useQuery();
 
   if (!data) return null;
-  const netFlow = data.cashFlow?.netFlow;
-  const income = data.cashFlow?.income.toNumber() ?? 0;
-  const expenses = data.cashFlow?.expenses.toNumber() ?? 0;
-  const totalFlow = Math.abs(income) + Math.abs(expenses);
-  const incomeShare = totalFlow > 0 ? (Math.abs(income) / totalFlow) * 100 : 50;
+
+  const { income, expenses, netFlow } = data.cashFlow;
 
   return (
-    <Link href="/dashboard/cash-flow" className="group block">
-      <Card className="h-full bg-card transition-colors group-hover:border-emerald-500/30">
-        <CardHeader className="flex-row items-center justify-between space-y-0 p-5 pb-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 ring-1 ring-inset ring-emerald-500/15">
-              <ArrowDownUp className="size-4" />
-            </span>
-            <CardDescription className="font-medium text-foreground">
-              Cash flow
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <FinancialSparkline
-              data={data.cashFlowHistory?.map((item) => ({
-                timestamp: item.timestamp,
-                value: item.netFlow,
-              }))}
-              label="cash-flow"
-            />
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-5 pt-4">
-          <CardTitle
+    <section
+      aria-labelledby="cash-flow-overview-heading"
+      className="min-w-0 rounded-2xl border bg-card p-4 sm:px-7 sm:py-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h2 id="cash-flow-overview-heading" className="text-sm font-semibold">
+            Cash flow
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {data.cashFlowHasActivity
+              ? format(new Date(), "MMMM yyyy")
+              : "No activity this month"}
+          </p>
+        </div>
+        <div className="ml-auto hidden shrink-0 sm:block">
+          <FinancialSparkline
+            data={data.cashFlowHistory.map(({ timestamp, netFlow }) => ({
+              timestamp,
+              value: netFlow,
+            }))}
+            label="cash-flow"
+          />
+        </div>
+        <Link
+          href="/dashboard/cash-flow"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          View cash flow
+          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        </Link>
+      </div>
+      <dl className="mt-3 grid grid-cols-3 divide-x">
+        <div className="min-w-0 pr-2 sm:pr-4">
+          <dt className="text-xs text-muted-foreground">Income</dt>
+          <dd className="mt-1 break-words text-base font-semibold tracking-tight sm:text-xl">
+            <RoundedCurrency value={income} />
+          </dd>
+        </div>
+        <div className="min-w-0 px-2 sm:px-4">
+          <dt className="text-xs text-muted-foreground">Expenses</dt>
+          <dd className="mt-1 break-words text-base font-semibold tracking-tight sm:text-xl">
+            <RoundedCurrency value={expenses} />
+          </dd>
+        </div>
+        <div className="min-w-0 pl-2 sm:pl-4">
+          <dt className="text-xs text-muted-foreground">Net flow</dt>
+          <dd
             className={cn(
-              "text-3xl tracking-tight",
-              netFlow?.gt(0) && "text-financial-positive",
-              netFlow?.lt(0) && "text-financial-negative",
+              "mt-1 break-words text-base font-semibold tracking-tight sm:text-xl",
+              netFlow.gt(0) && "text-financial-positive",
+              netFlow.lt(0) && "text-financial-negative",
             )}
           >
             <RoundedCurrency value={netFlow} />
-          </CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {data.cashFlowHasActivity
-              ? `Through ${format(new Date(), "d MMM yyyy")}`
-              : "No activity yet this month"}
-          </p>
-
-          <div
-            className="mt-4 flex h-1.5 overflow-hidden rounded-full bg-muted"
-            aria-hidden="true"
-          >
-            {totalFlow > 0 ? (
-              <>
-                <span
-                  className="bg-emerald-500"
-                  style={{ width: `${incomeShare}%` }}
-                />
-                <span className="flex-1 bg-rose-500/70" />
-              </>
-            ) : (
-              <span className="w-full bg-muted-foreground/15" />
-            )}
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-background/60 p-3 ring-1 ring-inset ring-border/70">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Income
-              </div>
-              <p className="mt-1 text-sm font-medium text-financial-positive">
-                <RoundedCurrency value={data.cashFlow?.income} />
-              </p>
-            </div>
-            <div className="rounded-lg bg-background/60 p-3 ring-1 ring-inset ring-border/70">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-rose-500" />
-                Expenses
-              </div>
-              <p className="mt-1 text-sm font-medium text-financial-negative">
-                <RoundedCurrency value={data.cashFlow?.expenses} />
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

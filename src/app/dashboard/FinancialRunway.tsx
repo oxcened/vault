@@ -1,16 +1,8 @@
 "use client";
 
 import { api } from "~/trpc/react";
-import { ShieldCheck } from "lucide-react";
 import { Duration } from "luxon";
 import { DECIMAL_ZERO } from "~/utils/number";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
 import { usePrivacy } from "~/components/privacy";
 import { cn } from "~/lib/utils";
 import { RoundedCurrency } from "~/components/ui/number";
@@ -68,78 +60,68 @@ export default function FinancialRunway() {
   const runwayProgress = Math.min((monthsOfRunway.toNumber() / 24) * 100, 100);
 
   return (
-    <Card className="h-full bg-card shadow-none">
-      <CardHeader className="flex flex-row items-center gap-3 space-y-0 p-5 pb-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500 ring-1 ring-inset ring-amber-500/15">
-          <ShieldCheck className="size-4" />
-        </span>
-        <div>
-          <CardDescription className="font-medium text-foreground">
-            Cash runway
-          </CardDescription>
-          <p className="text-xs text-muted-foreground">
-            How long liquid holdings could cover expenses
+    <div className="min-w-0 px-4 py-4 sm:px-5">
+      <div>
+        <h3 className="text-sm font-medium">Cash runway</h3>
+        <p className="text-xs text-muted-foreground">
+          How long liquid holdings could cover expenses
+        </p>
+      </div>
+      <p
+        className={cn(
+          "mt-4 break-words text-2xl font-semibold tabular-nums tracking-tight",
+          hasLiquidAssets && hasExpenseHistory && mode !== "off" && "blur-md",
+        )}
+      >
+        {formattedRunwayDuration}
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-4">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Liquid assets</p>
+          <p className="mt-1 break-words text-sm font-medium">
+            <RoundedCurrency value={liquidAssets} />
           </p>
         </div>
-      </CardHeader>
-
-      <CardContent className="p-5 pt-5">
-        <CardTitle
-          className={cn(
-            "text-3xl tabular-nums tracking-tight",
-            hasLiquidAssets && hasExpenseHistory && mode !== "off" && "blur-md",
-          )}
-        >
-          {formattedRunwayDuration}
-        </CardTitle>
-
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-background/60 p-3 ring-1 ring-inset ring-border/70">
-            <p className="text-xs text-muted-foreground">Liquid assets</p>
-            <p className="mt-1 text-sm font-medium">
-              <RoundedCurrency value={liquidAssets} />
-            </p>
-          </div>
-          <div className="rounded-lg bg-background/60 p-3 ring-1 ring-inset ring-border/70">
-            <p className="text-xs text-muted-foreground">Monthly expenses</p>
-            <p className="mt-1 text-sm font-medium">
-              <RoundedCurrency value={averageMonthlyExpenses} />
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Monthly expenses</p>
+          <p className="mt-1 break-words text-sm font-medium">
+            <RoundedCurrency value={averageMonthlyExpenses} />
+          </p>
         </div>
+      </div>
 
-        <div className="mt-3">
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-amber-500"
-              style={{ width: `${runwayProgress}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-[10px] text-muted-foreground">
-            <span>Now</span>
-            <span>12 months</span>
-            <span>24+ months</span>
-          </div>
+      <div className="mt-3">
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-[var(--chart-1)]"
+            style={{ width: `${runwayProgress}%` }}
+          />
         </div>
+        <div className="mt-1.5 flex justify-between text-[10px] text-muted-foreground">
+          <span>Now</span>
+          <span>12 months</span>
+          <span>24+ months</span>
+        </div>
+      </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          {!hasLiquidAssets ? (
-            <>
-              <Link
-                href="/dashboard/assets"
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
-                Mark liquid assets
-              </Link>{" "}
-              to calculate your runway.
-            </>
-          ) : !hasExpenseHistory ? (
-            "Add expense history to calculate your runway."
-          ) : (
-            "Based on your six-month average expenses."
-          )}
-        </p>
-      </CardContent>
-    </Card>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        {!hasLiquidAssets ? (
+          <>
+            <Link
+              href="/dashboard/assets"
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              Mark liquid assets
+            </Link>{" "}
+            to calculate your runway.
+          </>
+        ) : !hasExpenseHistory ? (
+          "Add expense history to calculate your runway."
+        ) : (
+          "Based on your six-month average expenses."
+        )}
+      </p>
+    </div>
   );
 }

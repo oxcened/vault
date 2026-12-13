@@ -4,7 +4,6 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { RoundedCurrency } from "~/components/ui/number";
 import { TransactionIcon } from "~/components/transactionTable/transaction-icon";
-import { Card } from "~/components/ui/card";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { type Prisma } from "@prisma/client";
@@ -18,24 +17,20 @@ export function WhatChanged() {
   if (holdingChanges.length === 0 && cashFlowChanges.length === 0) return null;
 
   return (
-    <section aria-labelledby="what-changed-heading">
-      <div className="mb-2">
-        <h2 id="what-changed-heading" className="text-sm font-medium">
-          What changed
-        </h2>
-      </div>
-
-      <Card
-        className={cn(
-          "grid overflow-hidden shadow-none",
-          holdingChanges.length > 0 &&
-            cashFlowChanges.length > 0 &&
-            "md:grid-cols-2 md:divide-x",
-        )}
+    <section
+      aria-labelledby="what-changed-heading"
+      className="min-w-0 rounded-2xl border bg-card"
+    >
+      <h2
+        id="what-changed-heading"
+        className="border-b px-4 py-3.5 text-sm font-semibold sm:px-5"
       >
+        What changed
+      </h2>
+      <div className="divide-y">
         {holdingChanges.length > 0 && (
           <div>
-            <div className="border-b px-4 py-3">
+            <div className="px-4 pb-1 pt-3 sm:px-5">
               <p className="text-xs font-medium text-muted-foreground">
                 Biggest net worth drivers
                 {data?.previousNetWorthTimestamp && (
@@ -52,9 +47,13 @@ export function WhatChanged() {
                   <Link
                     key={`${item.kind}-${item.id}`}
                     href={`/dashboard/${item.kind === "asset" ? "assets" : "debts"}/${item.id}`}
-                    className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
+                    className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5"
                   >
-                    <HoldingIcon category={item.category} type={item.kind} />
+                    <HoldingIcon
+                      category={item.category}
+                      type={item.kind}
+                      neutral
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">
                         {item.name}
@@ -73,7 +72,7 @@ export function WhatChanged() {
 
         {cashFlowChanges.length > 0 && (
           <div>
-            <div className="border-b px-4 py-3">
+            <div className="px-4 pb-1 pt-3 sm:px-5">
               <p className="text-xs font-medium text-muted-foreground">
                 This month&apos;s biggest movements
               </p>
@@ -83,9 +82,14 @@ export function WhatChanged() {
                 <Link
                   key={item.id}
                   href={`/dashboard/transactions?type=${item.type}&month=${format(new Date(), "yyyy-MM")}&categoryId=${item.id}`}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
+                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5"
                 >
-                  <TransactionIcon category={item.name} type={item.type} />
+                  <TransactionIcon
+                    category={item.name}
+                    type={item.type}
+                    size="sm"
+                    neutral
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       {item.name}
@@ -100,7 +104,7 @@ export function WhatChanged() {
             </div>
           </div>
         )}
-      </Card>
+      </div>
     </section>
   );
 }

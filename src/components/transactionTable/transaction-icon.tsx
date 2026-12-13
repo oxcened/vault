@@ -29,6 +29,7 @@ type TransactionIconProps = {
   category: string;
   type: "INCOME" | "EXPENSE" | "TRANSFER";
   isRefund?: boolean;
+  neutral?: boolean;
   size?: "sm" | "default";
 };
 
@@ -251,6 +252,7 @@ export function getTransactionAccent(props: TransactionIconProps) {
 
 export function TransactionIcon({
   size = "default",
+  neutral,
   ...props
 }: TransactionIconProps) {
   const { icon: Icon, className } = getIconConfig(props);
@@ -261,7 +263,7 @@ export function TransactionIcon({
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full",
         size === "sm" ? "size-7" : "size-9",
-        className,
+        neutral ? "bg-muted text-muted-foreground" : className,
       )}
     >
       <Icon className={size === "sm" ? "size-3.5" : "size-4"} />

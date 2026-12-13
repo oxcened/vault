@@ -26,6 +26,7 @@ import { cn } from "~/lib/utils";
 type HoldingIconProps = {
   category: string;
   type: "asset" | "debt";
+  neutral?: boolean;
 };
 
 type IconConfig = {
@@ -205,7 +206,7 @@ export function getHoldingAccent(
   return getIconConfig(category, type).color;
 }
 
-export function HoldingIcon({ category, type }: HoldingIconProps) {
+export function HoldingIcon({ category, type, neutral }: HoldingIconProps) {
   const config = getIconConfig(category, type);
   const Icon = config.icon ?? CircleHelp;
 
@@ -213,8 +214,9 @@ export function HoldingIcon({ category, type }: HoldingIconProps) {
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full",
-        config.className,
+        "flex shrink-0 items-center justify-center rounded-full",
+        neutral ? "size-7 bg-muted text-muted-foreground" : "size-9",
+        !neutral && config.className,
       )}
     >
       <Icon className="size-4" />

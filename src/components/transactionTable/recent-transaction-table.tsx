@@ -22,32 +22,35 @@ export function RecentTransactionTable({
   return (
     <section
       aria-labelledby="recent-transactions-heading"
-      className={className}
+      className={cn("min-w-0 rounded-2xl border bg-card", className)}
     >
-      <div className="mb-2 flex items-center justify-between">
-        <h2 id="recent-transactions-heading" className="text-sm font-medium">
+      <div className="flex min-h-12 items-center justify-between gap-2 border-b px-4 sm:px-5">
+        <h2 id="recent-transactions-heading" className="text-sm font-semibold">
           Recent transactions
         </h2>
         <Link
           href="/dashboard/transactions"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "-mr-2 h-7 shrink-0 px-2 text-muted-foreground",
+          )}
         >
           See all
           <ArrowRight className="size-4" />
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="divide-y">
         {isPending &&
           Array.from({ length: 5 }).map((_, index) => (
             <div
               key={index}
-              className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0"
+              className="flex items-center gap-3 px-4 py-3 sm:px-5"
             >
-              <Skeleton className="size-9 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3 w-24" />
+              <Skeleton className="size-7 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-24 max-w-full" />
               </div>
               <Skeleton className="h-4 w-20" />
             </div>
@@ -71,12 +74,14 @@ export function RecentTransactionTable({
               <Link
                 key={transaction.id}
                 href="/dashboard/transactions"
-                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40"
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors last:rounded-b-2xl hover:bg-muted/40 sm:px-5"
               >
                 <TransactionIcon
                   category={transaction.category.name}
                   type={transaction.type}
                   isRefund={isRefund}
+                  size="sm"
+                  neutral
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">
