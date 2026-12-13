@@ -61,16 +61,11 @@ export default function OverviewPage() {
       <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
         <header className="flex min-h-16 items-center gap-2 pr-12 md:gap-3 md:pr-0">
           <SidebarTrigger />
-          <div className="mr-auto min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              Overview
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {format(new Date(), "EEEE, d MMMM")}
-            </p>
-          </div>
+          <h1 className="sr-only">Overview</h1>
           {data && (
-            <AddTransactionDropdown onSuccess={handleTransactionCreated} />
+            <div className="ml-auto">
+              <AddTransactionDropdown onSuccess={handleTransactionCreated} />
+            </div>
           )}
         </header>
 

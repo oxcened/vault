@@ -40,8 +40,8 @@ export function NavMain({ primaryItems }: NavMainProps) {
 
   return (
     <SidebarGroup className="p-0 pb-4">
-      <SidebarGroupLabel className="mb-1 h-7 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/35">
-        Workspace
+      <SidebarGroupLabel className="mb-2 h-8 px-3 text-base font-semibold tracking-tight text-sidebar-foreground">
+        Vault
       </SidebarGroupLabel>
       <SidebarMenu className="gap-1">
         {primaryItems.map((item) => (

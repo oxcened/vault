@@ -30,14 +30,14 @@ export function SidebarNavLink({
         isActive={isActive}
         asChild
         className={cn(
-          "h-9 rounded-md px-2.5 text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:font-medium group-data-[collapsible=icon]:!p-0",
+          "h-9 rounded-md px-2.5 text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:font-medium group-data-[collapsible=icon]:!p-0 md:h-8 md:text-[13px]",
           activeClassName,
         )}
       >
         <Link href={href} onClick={onNavigate}>
           <span
             className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-sidebar-foreground/50 transition-colors group-data-[collapsible=icon]:size-8 [&>svg]:size-4",
+              "flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent text-sidebar-foreground/50 transition-colors group-data-[collapsible=icon]:size-8 md:size-6 [&>svg]:size-4 md:[&>svg]:size-3.5",
               isActive && iconClassName,
             )}
           >

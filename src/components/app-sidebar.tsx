@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import {
@@ -13,7 +12,6 @@ import {
   RefreshCw,
   SettingsIcon,
   TrendingUp,
-  Vault,
   Wallet,
   WalletCards,
 } from "lucide-react";
@@ -25,9 +23,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarRail,
   useSidebar,
 } from "~/components/ui/sidebar";
@@ -117,28 +113,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border/70" {...props}>
-      <SidebarHeader className="px-3 pb-4 pt-4 group-data-[collapsible=icon]:px-2">
-        <SidebarMenuButton
-          asChild
-          size="lg"
-          className="h-12 rounded-md px-2 hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:rounded-md"
-        >
-          <Link href="/dashboard">
-            <div className="relative flex aspect-square size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-sidebar-border bg-sidebar-accent text-sidebar-foreground group-data-[collapsible=icon]:size-8">
-              <Vault className="size-[18px]" strokeWidth={2.2} />
-            </div>
-            <div className="grid flex-1 text-left leading-tight">
-              <span className="truncate text-[15px] font-semibold tracking-tight">
-                Vault
-              </span>
-              <span className="mt-0.5 truncate text-[11px] text-sidebar-foreground/50">
-                Personal finance
-              </span>
-            </div>
-          </Link>
-        </SidebarMenuButton>
-      </SidebarHeader>
-      <SidebarContent className="px-2 pb-3">
+      <SidebarContent className="px-2 pb-3 pt-3">
         <NavMain primaryItems={navigation.primary} />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/70 p-3">
