@@ -88,7 +88,7 @@ export function RecurringTransactionList() {
   if (isPending) return <ScheduleSkeleton />;
   if (schedules.length === 0) {
     return (
-      <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+      <div className="flex flex-col items-center rounded-2xl border bg-card px-6 py-10 text-center">
         <span className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted">
           <CalendarClock className="size-5 text-muted-foreground" />
         </span>
@@ -111,7 +111,7 @@ export function RecurringTransactionList() {
   const paused = schedules.filter((schedule) => schedule.isPaused);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <ScheduleSection
         title="Needs attention"
         schedules={needsAttention}
@@ -156,9 +156,9 @@ function ScheduleSection({
   if (schedules.length === 0) return null;
 
   return (
-    <section>
-      <div className="mb-2 flex items-center gap-2 px-1">
-        <h3 className="text-sm font-semibold">{title}</h3>
+    <section className="overflow-hidden rounded-2xl border bg-card">
+      <div className="flex items-center gap-2 border-b px-4 py-3.5 sm:px-5">
+        <h2 className="text-sm font-semibold">{title}</h2>
         <Badge
           variant={urgent ? "destructive" : "secondary"}
           className="h-5 min-w-5 justify-center rounded-md px-1.5 py-0 text-[10px] font-medium leading-none shadow-none"
@@ -166,7 +166,7 @@ function ScheduleSection({
           {schedules.length}
         </Badge>
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div>
         {schedules.map((schedule) => (
           <ScheduleRow
             key={schedule.id}
@@ -255,13 +255,15 @@ function ScheduleRow({
           }
         }}
         className={cn(
-          "flex cursor-pointer items-center gap-3 border-b px-3 py-3 outline-none last:border-b-0 hover:bg-muted/50 focus-visible:bg-muted/50 sm:px-4",
+          "flex cursor-pointer items-center gap-3 border-b px-4 py-3 outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/50 sm:px-5",
           schedule.isPaused && "opacity-60",
         )}
       >
         <TransactionIcon
           category={schedule.category.name}
           type={schedule.type}
+          size="sm"
+          neutral
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{schedule.description}</p>
@@ -435,7 +437,7 @@ function formatRecurrence(schedule: RecurringTransactionRow) {
 
 function ScheduleSkeleton() {
   return (
-    <div className="space-y-2 rounded-xl border p-3">
+    <div className="space-y-2 rounded-2xl border bg-card p-4">
       {Array.from({ length: 5 }).map((_, index) => (
         <div key={index} className="flex items-center gap-3 py-2">
           <Skeleton className="size-9 rounded-full" />

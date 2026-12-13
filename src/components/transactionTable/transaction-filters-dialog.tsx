@@ -10,7 +10,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { SlidersHorizontal } from "lucide-react";
 import {
-  TransactionFilters,
+  type TransactionFilters,
   TransactionFiltersForm,
 } from "./transaction-filters-form";
 import { api } from "~/trpc/react";
@@ -56,15 +56,14 @@ export const TransactionFiltersDialog = ({
         <Button
           variant="outline"
           className={cn(
-            "gap-2",
-            activeFilterCount > 0 &&
-              "border-blue-500/30 bg-blue-500/[0.07] text-blue-500 hover:bg-blue-500/10 hover:text-blue-500",
+            "gap-2 shadow-none",
+            activeFilterCount > 0 && "bg-muted text-foreground",
           )}
         >
           <SlidersHorizontal />
           <span>Filters</span>
           {activeFilterCount > 0 && (
-            <span className="flex size-5 items-center justify-center rounded-full bg-blue-500 text-[11px] font-semibold leading-none text-white">
+            <span className="flex size-5 items-center justify-center rounded-full bg-foreground/10 text-[11px] font-semibold leading-none text-foreground">
               {activeFilterCount}
             </span>
           )}

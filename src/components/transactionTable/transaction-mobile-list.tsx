@@ -26,17 +26,17 @@ export function TransactionMobileList({
 }: TransactionMobileListProps) {
   if (transactions.length === 0) {
     return (
-      <div className="rounded-xl border px-4 py-12 text-center text-sm text-muted-foreground">
+      <div className="px-4 py-12 text-center text-sm text-muted-foreground">
         No transactions found.
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div>
       {(onToggleAll !== undefined || onSelectedChange !== undefined) && (
-        <div className="hidden items-center gap-3 border-b bg-muted/40 px-3 py-2 md:flex">
-          <span className="flex min-w-9 min-h-5 shrink-0 items-center justify-center">
+        <div className="hidden items-center gap-3 border-b bg-muted/25 px-4 py-2 sm:px-5 md:flex">
+          <span className="flex min-h-5 min-w-7 shrink-0 items-center justify-center">
             <Checkbox
               checked={allSelected || (someSelected && "indeterminate")}
               onCheckedChange={(checked) => onToggleAll?.(checked === true)}
@@ -61,10 +61,10 @@ export function TransactionMobileList({
         return (
           <div
             key={transaction.id}
-            className="flex w-full items-center gap-3 border-b px-3 py-3 transition-colors last:border-b-0 hover:bg-muted/50 active:bg-muted"
+            className="flex w-full items-center gap-3 border-b px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40 active:bg-muted sm:px-5"
           >
             {onSelectedChange && (
-              <div className="group/transaction-select relative size-9 shrink-0">
+              <div className="group/transaction-select relative size-7 shrink-0">
                 <div
                   className={cn(
                     "transition-opacity md:group-hover/transaction-select:opacity-0",
@@ -75,6 +75,8 @@ export function TransactionMobileList({
                     category={transaction.category.name}
                     type={transaction.type}
                     isRefund={isRefund}
+                    size="sm"
+                    neutral
                   />
                 </div>
                 <Checkbox
@@ -102,6 +104,8 @@ export function TransactionMobileList({
                   category={transaction.category.name}
                   type={transaction.type}
                   isRefund={isRefund}
+                  size="sm"
+                  neutral
                 />
               )}
 

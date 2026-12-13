@@ -10,6 +10,7 @@ import { api } from "~/trpc/react";
 import { useRef, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Input } from "../ui/input";
+import { SidebarTrigger } from "../ui/sidebar";
 import { useDebouncedCallback } from "use-debounce";
 import { Button } from "../ui/button";
 import {
@@ -21,6 +22,7 @@ import {
   ChevronRight,
   FolderInput,
   Loader2,
+  Search,
   Trash2,
   XIcon,
 } from "lucide-react";
@@ -81,6 +83,7 @@ export function TransactionTable() {
   }, 1000);
 
   const handleClear = () => {
+    search.cancel();
     if (inputRef.current) inputRef.current.value = "";
     setDebouncedQuery("");
     setPagination((state) => ({ ...state, pageIndex: 0 }));
@@ -204,56 +207,20 @@ export function TransactionTable() {
 
   const handleFilterDialogSubmit = (newFilters: DialogTransactionFilters) => {
     setFilters(newFilters);
+    setPagination((state) => ({ ...state, pageIndex: 0 }));
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-3 pb-1 md:flex-row md:items-center">
-        <Tabs
-          className="w-full md:mr-auto md:w-auto"
-          value={view}
-          onValueChange={(value) => setView(value as View)}
-        >
-          <TabsList className="h-auto w-full justify-start gap-5 rounded-none bg-transparent p-0 md:w-auto">
-            <TabsTrigger
-              value={"TRANSACTIONS" satisfies View}
-              className="flex-1 rounded-none border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-1 shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none md:flex-none"
-            >
-              Transactions
-            </TabsTrigger>
-            <TabsTrigger
-              value={"SCHEDULED" satisfies View}
-              className="flex-1 rounded-none border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-1 shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none md:flex-none"
-            >
-              Scheduled
-              {attentionCount > 0 && (
-                <span className="ml-1 inline-flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-medium leading-none text-destructive-foreground">
-                  {attentionCount}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        <div className="flex items-center gap-2">
-          {view === "TRANSACTIONS" && (
-            <div className="flex-1 md:flex-none [&>button]:w-full">
-              <TransactionFiltersDialog
-                defaultValues={filters}
-                onSubmit={handleFilterDialogSubmit}
-                showDateRangeFilter
-              />
-            </div>
-          )}
-
+    <div>
+      <header className="flex min-h-16 items-center gap-2 pr-12 md:pr-0">
+        <SidebarTrigger />
+        <div className="ml-auto">
           {view === "TRANSACTIONS" ? (
-            <div className="flex-1 md:flex-none [&>button]:w-full">
-              <AddTransactionDropdown onSuccess={handleCreated} />
-            </div>
+            <AddTransactionDropdown onSuccess={handleCreated} />
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" className="w-full md:w-auto">
+                <Button type="button">
                   <CalendarPlus />
                   Add
                   <ChevronDown />
@@ -282,140 +249,197 @@ export function TransactionTable() {
             </DropdownMenu>
           )}
         </div>
-      </div>
+      </header>
 
-      {view === "TRANSACTIONS" && attentionCount > 0 && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto w-full min-w-0 justify-start gap-3 border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-left hover:bg-amber-500/10"
-          onClick={() => setView("SCHEDULED")}
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
-            <CalendarClock className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">
-              {attentionCount} scheduled transaction
-              {attentionCount === 1 ? " needs" : "s need"} attention
-            </span>
-            <span className="block text-xs font-normal text-muted-foreground">
-              Record or skip what&apos;s due
-            </span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-        </Button>
-      )}
-
-      {view === "TRANSACTIONS" && selectedIds.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 z-50 hidden w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border bg-popover/95 px-3 py-2 shadow-2xl backdrop-blur md:flex">
-          <span className="mr-auto text-sm font-medium">
-            {selectedIds.length} selected
-          </span>
+      <div className="space-y-4 sm:pt-3">
+        {view === "TRANSACTIONS" && attentionCount > 0 && (
           <Button
             type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => setRowSelection({})}
+            variant="outline"
+            className="h-auto w-full min-w-0 justify-start gap-3 whitespace-normal rounded-2xl bg-card px-4 py-3 text-left shadow-none hover:bg-muted/50 sm:px-5"
+            onClick={() => setView("SCHEDULED")}
           >
-            Clear
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              <CalendarClock className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">
+                {attentionCount} scheduled transaction
+                {attentionCount === 1 ? " needs" : "s need"} attention
+              </span>
+              <span className="block text-xs font-normal text-muted-foreground">
+                Record or skip what&apos;s due
+              </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
           </Button>
-          {selectedTypes.length === 1 && (
+        )}
+
+        {view === "TRANSACTIONS" && selectedIds.length > 0 && (
+          <div className="fixed bottom-6 left-1/2 z-50 hidden w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border bg-popover/95 px-3 py-2 shadow-2xl backdrop-blur md:flex">
+            <span className="mr-auto text-sm font-medium">
+              {selectedIds.length} selected
+            </span>
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setBulkCategoryDialogOpen(true)}
+              onClick={() => setRowSelection({})}
             >
-              <FolderInput />
-              Category
+              Clear
             </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            disabled={deleteMany.isPending}
-            onClick={handleBulkDelete}
-          >
-            {deleteMany.isPending ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Trash2 />
-            )}
-            Delete
-          </Button>
-        </div>
-      )}
-
-      {view === "TRANSACTIONS" && (
-        <div className="flex flex-col gap-2 md:flex-row">
-          <div className="relative flex-1">
-            <Input
-              ref={inputRef}
-              placeholder="Search transactions..."
-              onChange={(e) => search(e.target.value)}
-            />
-
-            {debouncedQuery && (
+            {selectedTypes.length === 1 && (
               <Button
                 type="button"
-                className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
-                size="icon"
+                size="sm"
                 variant="ghost"
-                onClick={handleClear}
+                onClick={() => setBulkCategoryDialogOpen(true)}
               >
-                <XIcon />
-                <span className="sr-only">Clear search</span>
+                <FolderInput />
+                Category
               </Button>
             )}
-          </div>
-        </div>
-      )}
-
-      {view === "SCHEDULED" ? (
-        <RecurringTransactionList />
-      ) : isPending ? (
-        <div className="overflow-hidden rounded-xl border">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              className="flex items-center gap-3 border-b px-3 py-3 last:border-b-0"
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={deleteMany.isPending}
+              onClick={handleBulkDelete}
             >
-              <Skeleton className="size-9 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-3 w-1/3" />
+              {deleteMany.isPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Trash2 />
+              )}
+              Delete
+            </Button>
+          </div>
+        )}
+
+        <section
+          aria-labelledby="transactions-heading"
+          className="overflow-hidden rounded-2xl border bg-card"
+        >
+          <div className="px-4 py-3 sm:px-5">
+            <h1 id="transactions-heading" className="sr-only">
+              Transactions
+            </h1>
+            <Tabs
+              className="max-w-full"
+              value={view}
+              onValueChange={(value) => setView(value as View)}
+            >
+              <TabsList aria-label="Transaction view" className="h-8 p-0.5">
+                <TabsTrigger
+                  value={"TRANSACTIONS" satisfies View}
+                  className="h-7 gap-1.5 px-2.5 text-xs"
+                >
+                  Transactions
+                </TabsTrigger>
+                <TabsTrigger
+                  value={"SCHEDULED" satisfies View}
+                  className="h-7 gap-1.5 px-2.5 text-xs"
+                >
+                  Scheduled
+                  {attentionCount > 0 && (
+                    <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[10px] font-medium leading-4 text-foreground">
+                      {attentionCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+          {view === "TRANSACTIONS" && (
+            <>
+              <div className="flex gap-2 border-t px-4 py-3 sm:px-5">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    ref={inputRef}
+                    aria-label="Search transactions"
+                    className="pl-9 pr-9 shadow-none"
+                    placeholder="Search"
+                    defaultValue={debouncedQuery}
+                    onChange={(e) => search(e.target.value)}
+                  />
+
+                  {debouncedQuery && (
+                    <Button
+                      type="button"
+                      className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+                      size="icon"
+                      variant="ghost"
+                      onClick={handleClear}
+                    >
+                      <XIcon />
+                      <span className="sr-only">Clear search</span>
+                    </Button>
+                  )}
+                </div>
+                <TransactionFiltersDialog
+                  defaultValues={filters}
+                  onSubmit={handleFilterDialogSubmit}
+                  showDateRangeFilter
+                />
               </div>
-              <div className="space-y-1.5">
-                <Skeleton className="ml-auto h-4 w-16" />
-                <Skeleton className="ml-auto h-3 w-10" />
+              <div className="border-t">
+                {isPending ? (
+                  <div>
+                    {Array.from({ length: 8 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0 sm:px-5"
+                      >
+                        <Skeleton className="size-7 shrink-0 rounded-full" />
+                        <div className="flex-1 space-y-1.5">
+                          <Skeleton className="h-4 w-2/3" />
+                          <Skeleton className="h-3 w-1/3" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Skeleton className="ml-auto h-4 w-16" />
+                          <Skeleton className="ml-auto h-3 w-10" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <TransactionMobileList
+                    transactions={data?.items ?? []}
+                    onTransactionClick={setDetailTransaction}
+                    selectedIds={selectedIds}
+                    onSelectedChange={(id, selected) =>
+                      setRowSelection((state) => {
+                        const next = { ...state };
+                        if (selected) {
+                          next[id] = true;
+                        } else {
+                          delete next[id];
+                        }
+                        return next;
+                      })
+                    }
+                    allSelected={table.getIsAllPageRowsSelected()}
+                    someSelected={table.getIsSomePageRowsSelected()}
+                    onToggleAll={(selected) =>
+                      table.toggleAllPageRowsSelected(selected)
+                    }
+                  />
+                )}
               </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <TransactionMobileList
-          transactions={data?.items ?? []}
-          onTransactionClick={setDetailTransaction}
-          selectedIds={selectedIds}
-          onSelectedChange={(id, selected) =>
-            setRowSelection((state) => {
-              const next = { ...state };
-              if (selected) {
-                next[id] = true;
-              } else {
-                delete next[id];
-              }
-              return next;
-            })
-          }
-          allSelected={table.getIsAllPageRowsSelected()}
-          someSelected={table.getIsSomePageRowsSelected()}
-          onToggleAll={(selected) => table.toggleAllPageRowsSelected(selected)}
-        />
-      )}
-      {view === "TRANSACTIONS" && <DataTablePagination table={table} />}
+              {((data?.items.length ?? 0) > 0 || pagination.pageIndex > 0) && (
+                <div className="border-t bg-muted/25 px-4 py-3 sm:px-5">
+                  <DataTablePagination table={table} />
+                </div>
+              )}
+            </>
+          )}
+        </section>
+        {view === "SCHEDULED" && <RecurringTransactionList />}
+      </div>
 
       <TransactionDetailDialog
         transaction={detailTransaction}
