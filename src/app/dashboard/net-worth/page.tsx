@@ -30,6 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
+import { formatDate } from "~/utils/date";
 
 type Overview = RouterOutputs["netWorthOverview"]["get"];
 type Range = "6M" | "1Y" | "ALL";
@@ -169,7 +170,11 @@ function NetWorthCard({
                 </>
               )}
             </span>{" "}
-            since {format(data.previousNetWorth.timestamp, "d MMM yyyy")}
+            vs{" "}
+            {formatDate({
+              date: data.previousNetWorth.timestamp,
+              options: { month: "long", timeZone: "UTC" },
+            })}
           </p>
         )}
       </div>
