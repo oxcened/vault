@@ -30,7 +30,6 @@ type MobileNavItem = {
   href: string;
   icon: LucideIcon;
   isActive: (pathname: string) => boolean;
-  activeClassName: string;
 };
 
 const items: MobileNavItem[] = [
@@ -39,46 +38,26 @@ const items: MobileNavItem[] = [
     href: "/dashboard",
     icon: LayoutDashboard,
     isActive: (pathname) => pathname === "/dashboard",
-    activeClassName: "bg-blue-500/10 text-blue-500",
   },
   {
     title: "Cash flow",
     href: "/dashboard/cash-flow",
     icon: ArrowLeftRight,
     isActive: (pathname) => pathname === "/dashboard/cash-flow",
-    activeClassName: "bg-emerald-500/10 text-emerald-500",
   },
   {
     title: "Transactions",
     href: "/dashboard/transactions",
     icon: ReceiptText,
     isActive: (pathname) => pathname.startsWith("/dashboard/transactions"),
-    activeClassName: "bg-violet-500/10 text-violet-500",
   },
   {
     title: "Net worth",
     href: "/dashboard/net-worth",
     icon: Wallet,
     isActive: (pathname) => pathname === "/dashboard/net-worth",
-    activeClassName: "bg-indigo-500/10 text-indigo-500",
   },
 ];
-
-function getMoreActiveClassName(pathname: string) {
-  if (pathname.startsWith("/dashboard/reserves")) {
-    return "bg-amber-500/10 text-amber-500";
-  }
-  if (pathname.startsWith("/dashboard/assets")) {
-    return "bg-teal-500/10 text-teal-500";
-  }
-  if (pathname.startsWith("/dashboard/debts")) {
-    return "bg-rose-500/10 text-rose-500";
-  }
-  if (pathname.startsWith("/dashboard/settings")) {
-    return "bg-slate-400/10 text-slate-300";
-  }
-  return "bg-blue-500/10 text-blue-500";
-}
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -112,7 +91,7 @@ export function MobileBottomNav() {
               <span
                 className={cn(
                   "flex h-6 w-10 items-center justify-center rounded-full transition-colors",
-                  active && item.activeClassName,
+                  active && "bg-muted",
                 )}
               >
                 <item.icon className="size-[17px]" />
@@ -134,7 +113,7 @@ export function MobileBottomNav() {
               <span
                 className={cn(
                   "flex h-6 w-10 items-center justify-center rounded-full transition-colors",
-                  moreIsActive && getMoreActiveClassName(pathname),
+                  moreIsActive && "bg-muted",
                 )}
               >
                 <Menu className="size-[17px]" />
