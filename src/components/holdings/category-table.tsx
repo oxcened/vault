@@ -33,10 +33,10 @@ export function CategoryTable<T extends Holding>({
   );
 
   return (
-    <section className="space-y-2">
+    <section className="overflow-hidden rounded-2xl border bg-card">
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 sm:px-5"
         onClick={() => setOpen((state) => !state)}
         aria-expanded={isOpen}
       >
@@ -51,9 +51,6 @@ export function CategoryTable<T extends Holding>({
           <span className="block truncate text-sm font-medium">
             {category.name}
           </span>
-          <span className="text-xs text-muted-foreground">
-            {holdings.length} {holdings.length === 1 ? "holding" : "holdings"}
-          </span>
         </span>
         <RoundedCurrency value={total} className="text-sm font-medium" />
       </button>
@@ -62,6 +59,7 @@ export function CategoryTable<T extends Holding>({
         <HoldingMobileList
           holdings={sortedHoldings}
           type={type}
+          embedded
           isStock={category.isStock}
           onHoldingClick={(holding) =>
             router.push(getHoldingDetailUrl(holding))

@@ -12,6 +12,7 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 test("dashboard aggregates reviews handled in Monthly update", async ({ context, page }) => {
+  page.setDefaultTimeout(7000);
   const owner = await db.user.findUniqueOrThrow({ where: { email: "balance-review-integration@example.invalid" } });
   await db.session.create({ data: { sessionToken: token, userId: owner.id, expires: new Date("2099-01-01") } });
   const ticker = await db.stockTicker.create({ data: { name: "Pending Market Value", ticker: "PMV", exchange: "TEST" } });
@@ -19,7 +20,14 @@ test("dashboard aggregates reviews handled in Monthly update", async ({ context,
     data: { tickerId: ticker.id, price: 250, timestamp: endOfMonth(subMonths(new Date(), 1)), isClosing: false },
   });
   await context.addCookies([{ name: "authjs.session-token", value: token, url: "http://127.0.0.1:3449" }]);
-  await page.addInitScript(() => sessionStorage.setItem("vaultEntryGateSeen", "1"));
+  await page.addInitScript(() => {
+    sessionStorage.setItem("vaultEntryGateSeen", "1");
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = "nextjs-portal { pointer-events: none; visibility: hidden }";
+      document.head.append(style);
+    });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   const attention = page.getByRole("region", { name: "Needs attention" });

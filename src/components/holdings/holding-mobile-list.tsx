@@ -29,6 +29,7 @@ type HoldingListProps<T extends Holding> = {
   onDeleteHolding: (holding: T) => void;
   onArchiveHolding: (holding: T) => void;
   archivedView?: boolean;
+  embedded?: boolean;
 };
 
 export function HoldingMobileList<T extends Holding>({
@@ -40,16 +41,21 @@ export function HoldingMobileList<T extends Holding>({
   onDeleteHolding,
   onArchiveHolding,
   archivedView = false,
+  embedded = false,
 }: HoldingListProps<T>) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div
+      className={
+        embedded ? "border-t" : "overflow-hidden rounded-2xl border bg-card"
+      }
+    >
       {holdings.map((holding) => {
         const hasBalance = !!holding.quantity && !holding.quantity.eq(0);
 
         return (
           <div
             key={holding.id}
-            className="group flex items-center gap-3 border-b px-3 py-3 transition-colors last:border-b-0 hover:bg-muted/40 md:px-4"
+            className="group flex items-center gap-3 border-b px-4 py-3 transition-colors last:border-b-0 hover:bg-muted/40 sm:px-5"
           >
             <button
               type="button"
@@ -60,6 +66,7 @@ export function HoldingMobileList<T extends Holding>({
               <HoldingIcon
                 category={holding.categoryName ?? "Other"}
                 type={type}
+                neutral
               />
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -112,6 +119,7 @@ export function HoldingMobileList<T extends Holding>({
                   )}
                   {!archivedView &&
                     !isStock &&
+                    holding.timestamp &&
                     !(type === "asset" && holding.isLiquid) && (
                       <span>
                         Updated{" "}
@@ -135,13 +143,16 @@ export function HoldingMobileList<T extends Holding>({
                   value={holding.valueInTarget}
                   className="block text-sm"
                 />
-                <span className="mt-0.5 hidden text-xs text-muted-foreground md:block">
-                  Updated{" "}
-                  {formatDate({
-                    date: holding.timestamp,
-                    options: { month: "short", day: "numeric" },
-                  })}
-                </span>
+                {holding.timestamp &&
+                  (isStock === true || holding.isLiquid === true) && (
+                    <span className="mt-0.5 hidden text-xs text-muted-foreground md:block">
+                      Updated{" "}
+                      {formatDate({
+                        date: holding.timestamp,
+                        options: { month: "short", day: "numeric" },
+                      })}
+                    </span>
+                  )}
               </button>
             )}
 
