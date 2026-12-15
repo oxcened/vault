@@ -6,7 +6,7 @@ import { Archive, ArrowLeft, Plus } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Percentage, RoundedCurrency } from "~/components/ui/number";
-import { formatDate } from "~/utils/date";
+import { formatComparisonMonth } from "~/utils/date";
 import { cn } from "~/lib/utils";
 import { DECIMAL_ZERO } from "~/utils/number";
 import { api } from "~/trpc/react";
@@ -162,43 +162,44 @@ export default function NetWorthHoldings<T extends Holding>({
                     <RoundedCurrency value={total} />
                   </p>
                 ))}
-              {!archivedOnly && !isFetching && change && previousMonth && (
-                <p className="mt-3 text-xs text-muted-foreground">
-                  <span
-                    className={cn(
-                      "font-medium",
-                      !change.isZero() &&
-                        (favorableChange
-                          ? "text-financial-positive"
-                          : "text-financial-negative"),
-                    )}
-                  >
-                    <RoundedCurrency
-                      value={change}
-                      options={{ signDisplay: "exceptZero" }}
-                    />
-                    {trend && (
-                      <>
-                        {" ("}
-                        <Percentage
-                          value={trend}
-                          options={{
-                            signDisplay: "exceptZero",
-                            maximumFractionDigits: 1,
-                          }}
-                          sensitive
-                        />
-                        {")"}
-                      </>
-                    )}
-                  </span>
-                  {type === "debt" ? " owed vs " : " vs "}
-                  {formatDate({
-                    date: previousMonth,
-                    options: { month: "long", timeZone: "UTC" },
-                  })}
-                </p>
-              )}
+              {!archivedOnly &&
+                !isFetching &&
+                change &&
+                date &&
+                previousMonth && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        "font-medium",
+                        !change.isZero() &&
+                          (favorableChange
+                            ? "text-financial-positive"
+                            : "text-financial-negative"),
+                      )}
+                    >
+                      <RoundedCurrency
+                        value={change}
+                        options={{ signDisplay: "exceptZero" }}
+                      />
+                      {trend && (
+                        <>
+                          {" ("}
+                          <Percentage
+                            value={trend}
+                            options={{
+                              signDisplay: "exceptZero",
+                              maximumFractionDigits: 1,
+                            }}
+                            sensitive
+                          />
+                          {")"}
+                        </>
+                      )}
+                    </span>
+                    {type === "debt" ? " owed vs " : " vs "}
+                    {formatComparisonMonth(previousMonth, date)}
+                  </p>
+                )}
             </section>
 
             {isFetching || isLoadingCategories ? (

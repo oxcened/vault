@@ -30,7 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { formatDate } from "~/utils/date";
+import { formatComparisonMonth } from "~/utils/date";
 
 import { NetWorthGoalCard } from "./net-worth-goal-card";
 
@@ -177,10 +177,10 @@ function NetWorthCard({
               )}
             </span>{" "}
             vs{" "}
-            {formatDate({
-              date: data.previousNetWorth.timestamp,
-              options: { month: "long", timeZone: "UTC" },
-            })}
+            {formatComparisonMonth(
+              data.previousNetWorth.timestamp,
+              latest.timestamp,
+            )}
           </p>
         )}
       </div>
