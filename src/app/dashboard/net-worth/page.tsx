@@ -32,6 +32,7 @@ import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { formatComparisonMonth } from "~/utils/date";
 
+import FinancialRunway from "../FinancialRunway";
 import { NetWorthGoalCard } from "./net-worth-goal-card";
 
 type Overview = RouterOutputs["netWorthOverview"]["get"];
@@ -58,8 +59,18 @@ export default function NetWorthPage() {
   return (
     <main className="flex-1 bg-muted/35">
       <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
-        <header className="flex min-h-16 items-center">
+        <header className="flex min-h-16 items-center gap-2 pr-12 md:pr-0">
           <SidebarTrigger />
+          {data?.latestNetWorth && balances.length > 0 && (
+            <Link
+              href="/dashboard/monthly-update#balances"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted"
+            >
+              {balances.length} {balances.length === 1 ? "balance" : "balances"}{" "}
+              to review
+              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+            </Link>
+          )}
         </header>
 
         <div className="space-y-4 sm:pt-3">
@@ -69,19 +80,7 @@ export default function NetWorthPage() {
             <>
               <NetWorthCard data={data} latest={data.latestNetWorth} />
               <NetWorthGoalCard history={data.netWorthHistory} />
-              {balances.length > 0 && (
-                <Link
-                  href="/dashboard/monthly-update#balances"
-                  className="flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3.5 text-sm font-medium transition-colors hover:bg-muted/40 sm:px-5"
-                >
-                  {balances.length}{" "}
-                  {balances.length === 1 ? "balance" : "balances"} to review
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                </Link>
-              )}
+              <FinancialRunway />
               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
                 <AllocationCard data={data} />
                 <ChangesCard data={data} />

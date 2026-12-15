@@ -40,6 +40,42 @@ function aggregateCategories(
 }
 
 export const netWorthOverviewRouter = createTRPCRouter({
+  getCashRunwaySettings: protectedProcedure.query(({ ctx }) =>
+    ctx.db.user.findUniqueOrThrow({
+      where: { id: ctx.session.user.id },
+      select: { cashRunwayMonthlyExpenses: true },
+    }),
+  ),
+
+  saveCashRunwaySettings: protectedProcedure
+    .input(
+      z.object({
+        monthlyExpenses: z
+          .string()
+          .regex(
+            /^\d{1,15}(?:\.\d{1,2})?$/,
+            "Enter a positive monthly expense amount.",
+          )
+          .refine(
+            (value) => /[1-9]/.test(value),
+            "Enter an amount greater than zero.",
+          )
+          .nullable(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.db.user.update({
+        where: { id: ctx.session.user.id },
+        data: {
+          cashRunwayMonthlyExpenses:
+            input.monthlyExpenses === null
+              ? null
+              : new Prisma.Decimal(input.monthlyExpenses),
+        },
+        select: { cashRunwayMonthlyExpenses: true },
+      }),
+    ),
+
   getGoal: protectedProcedure.query(({ ctx }) =>
     ctx.db.netWorthGoal.findUnique({
       where: { createdById: ctx.session.user.id },

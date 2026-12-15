@@ -1,5 +1,6 @@
 "use client";
 
+import { Settings } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePrivacy } from "~/components/privacy";
@@ -97,8 +98,10 @@ export function NetWorthGoalCard({ history }: { history: History }) {
         {!isError && (
           <Button
             variant="outline"
-            size="sm"
-            className="shrink-0 shadow-none"
+            size="icon"
+            className="size-8 shrink-0 shadow-none"
+            aria-label={goal ? "Edit goal" : "Set goal"}
+            title={goal ? "Edit goal" : "Set goal"}
             onClick={() => {
               setName(goal?.name ?? "Half a million");
               setTarget(goal?.target.toFixed() ?? "500000");
@@ -106,7 +109,7 @@ export function NetWorthGoalCard({ history }: { history: History }) {
               setOpen(true);
             }}
           >
-            {goal ? "Edit goal" : "Set goal"}
+            <Settings aria-hidden="true" />
           </Button>
         )}
       </div>
