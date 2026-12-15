@@ -205,8 +205,8 @@ export function NetWorthCard() {
       {snapshot && (
         <dl
           className={cn(
-            "grid divide-x border-t bg-muted/25",
-            monthlyGain ? "grid-cols-3" : "grid-cols-2",
+            "grid grid-cols-2 divide-x border-t bg-muted/25",
+            monthlyGain && "sm:grid-cols-3",
           )}
         >
           <div className="min-w-0 px-4 py-3.5 sm:px-7">
@@ -222,7 +222,7 @@ export function NetWorthCard() {
             </dd>
           </div>
           {monthlyGain && (
-            <div className="min-w-0 px-4 py-3.5 sm:px-7">
+            <div className="col-span-2 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t px-4 py-3.5 max-sm:border-l-0 sm:col-span-1 sm:block sm:border-t-0 sm:px-7">
               <dt className="text-xs text-muted-foreground">
                 Avg. monthly gain
               </dt>
