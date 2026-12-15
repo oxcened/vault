@@ -1,10 +1,10 @@
 "use client";
 
+import { SettingsPageShell } from "../settings-page-shell";
 import { format } from "date-fns";
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { Button } from "~/components/ui/button";
 import {
@@ -17,8 +17,6 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import { Separator } from "~/components/ui/separator";
-import { SidebarTrigger } from "~/components/ui/sidebar";
 import { api } from "~/trpc/react";
 
 export default function IosShortcutsSettingsPage() {
@@ -54,47 +52,19 @@ export default function IosShortcutsSettingsPage() {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb
-          items={[
-            { label: "Settings", href: "/dashboard/settings" },
-            { label: "iOS Shortcuts" },
-          ]}
-        />
-      </header>
-
-      <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-5 p-5 md:py-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
+      <SettingsPageShell showBackLink>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold tracking-tight">
             iOS Shortcuts
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Create tokens that let your personal Shortcuts add expense
-            transactions to Vault.
-          </p>
+          <Button className="shrink-0" onClick={() => setCreateOpen(true)}>
+            <Plus /> Create token
+          </Button>
         </div>
 
-        <section className="rounded-2xl border bg-card p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1">
-              <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500 ring-1 ring-inset ring-blue-500/20">
-                <KeyRound className="size-5" />
-              </span>
-              <h2 className="font-semibold">Expense import tokens</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                Tokens are tied to your account and can be revoked at any time.
-              </p>
-            </div>
-            <Button
-              className="h-11 sm:px-5"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus /> Create token
-            </Button>
-          </div>
-        </section>
+        <p className="text-sm text-muted-foreground">
+          Create a token to let an iOS Shortcut add expenses to Vault.
+        </p>
 
         <section>
           <div className="mb-3 px-1">
@@ -145,7 +115,7 @@ export default function IosShortcutsSettingsPage() {
             </div>
           )}
         </section>
-      </main>
+      </SettingsPageShell>
 
       <Dialog open={isCreateOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

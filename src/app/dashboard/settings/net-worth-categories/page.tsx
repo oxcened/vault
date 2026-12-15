@@ -1,9 +1,7 @@
 "use client";
 
+import { SettingsPageShell } from "../settings-page-shell";
 import { NetWorthCategoryType } from "@prisma/client";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
-import { Separator } from "~/components/ui/separator";
-import { SidebarTrigger } from "~/components/ui/sidebar";
 import { api } from "~/trpc/react";
 import { TableSkeleton } from "~/components/table-skeleton";
 import { DataTable } from "~/components/ui/data-table";
@@ -54,31 +52,15 @@ export default function NetWorthCategoriesPage() {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb
-          items={[
-            { label: "Settings", href: "/dashboard/settings" },
-            { label: "Net worth categories" },
-          ]}
-        />
-      </header>
+      <SettingsPageShell showBackLink>
+        <h1 className="text-xl font-semibold tracking-tight">
+          Net worth categories
+        </h1>
 
-      <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-5 p-5 md:py-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Net worth categories
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Organize assets and debts used to calculate your net worth.
-          </p>
-        </div>
-
-        <section className="rounded-2xl border bg-card p-4 sm:p-5">
+        <section className="min-w-0">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
-              <label className="mb-2 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <label className="mb-2 block text-sm font-medium">
                 Category type
               </label>
               <Select
@@ -119,7 +101,7 @@ export default function NetWorthCategoriesPage() {
           </div>
           {isPending ? <TableSkeleton /> : <DataTable table={table} />}
         </section>
-      </main>
+      </SettingsPageShell>
       <CategoryDialog
         key={`new-category-${isNewDialogOpen}`}
         isOpen={isNewDialogOpen}

@@ -1,9 +1,7 @@
 "use client";
 
+import { SettingsPageShell } from "../settings-page-shell";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
-import { Separator } from "~/components/ui/separator";
-import { SidebarTrigger } from "~/components/ui/sidebar";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import {
@@ -129,26 +127,8 @@ export default function ExchangeRatesPage() {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb
-          items={[
-            { label: "Settings", href: "/dashboard/settings" },
-            { label: "Exchange rates" },
-          ]}
-        />
-      </header>
-
-      <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-5 p-5 md:py-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Exchange rates
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Maintain monthly conversion rates used across your finances.
-          </p>
-        </div>
+      <SettingsPageShell showBackLink>
+        <h1 className="text-xl font-semibold tracking-tight">Exchange rates</h1>
 
         {pairs.length === 0 && !isPendingPairs ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
@@ -165,10 +145,10 @@ export default function ExchangeRatesPage() {
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border bg-card p-4 sm:p-5">
+            <section className="min-w-0">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
-                  <label className="mb-2 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <label className="mb-2 block text-sm font-medium">
                     Currency pair
                   </label>
                   <Select
@@ -292,7 +272,7 @@ export default function ExchangeRatesPage() {
             </section>
           </>
         )}
-      </main>
+      </SettingsPageShell>
 
       <NewExchangeRateDialog
         key={`new-exchange-rate-dialog-${isNewDialog}`}
