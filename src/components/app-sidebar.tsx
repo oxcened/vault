@@ -27,7 +27,7 @@ import {
 } from "~/components/ui/sidebar";
 
 const navigation = {
-  primary: [
+  overview: [
     {
       title: "Overview",
       url: "/dashboard",
@@ -36,6 +36,8 @@ const navigation = {
       activeClassName:
         "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
     },
+  ],
+  moneyManagement: [
     {
       title: "Cash flow",
       url: "/dashboard/cash-flow",
@@ -60,6 +62,16 @@ const navigation = {
       activeClassName:
         "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
     },
+    {
+      title: "Monthly update",
+      url: "/dashboard/monthly-update",
+      icon: RefreshCw,
+      iconClassName: "text-sidebar-foreground",
+      activeClassName:
+        "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
+    },
+  ],
+  wealth: [
     {
       title: "Net worth",
       url: "/dashboard/net-worth",
@@ -88,9 +100,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const settingsIsActive = pathname.startsWith("/dashboard/settings");
-  const monthlyUpdateIsActive = pathname.startsWith(
-    "/dashboard/monthly-update",
-  );
   const user: React.ComponentProps<typeof NavUser>["user"] = {
     avatar: session?.user.image ?? "",
     email: session?.user.email ?? "john.doe@example.com",
@@ -100,19 +109,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border/70" {...props}>
       <SidebarContent className="px-2 pb-3 pt-3">
-        <NavMain primaryItems={navigation.primary} />
+        <NavMain primaryItems={navigation.overview} label="Vault" isBrand />
+        <NavMain primaryItems={navigation.wealth} label="Wealth" />
+        <NavMain
+          primaryItems={navigation.moneyManagement}
+          label="Money management"
+        />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/70 p-3">
         <SidebarMenu>
-          <SidebarNavLink
-            title="Monthly update"
-            href="/dashboard/monthly-update"
-            icon={RefreshCw}
-            isActive={monthlyUpdateIsActive}
-            iconClassName="text-sidebar-foreground"
-            activeClassName="data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
-            onNavigate={() => isMobile && setOpenMobile(false)}
-          />
           <SidebarNavLink
             title="Settings"
             href="/dashboard/settings"

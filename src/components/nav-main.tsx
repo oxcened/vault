@@ -26,6 +26,8 @@ type NavItem = {
 
 export type NavMainProps = {
   primaryItems: NavItem[];
+  label: string;
+  isBrand?: boolean;
 };
 
 function isCurrentPath(pathname: string, url: string) {
@@ -33,7 +35,7 @@ function isCurrentPath(pathname: string, url: string) {
   return pathname === url || pathname.startsWith(`${url}/`);
 }
 
-export function NavMain({ primaryItems }: NavMainProps) {
+export function NavMain({ primaryItems, label, isBrand }: NavMainProps) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
   const handleNavigate = () => {
@@ -45,8 +47,14 @@ export function NavMain({ primaryItems }: NavMainProps) {
 
   return (
     <SidebarGroup className="p-0 pb-4">
-      <SidebarGroupLabel className="mb-2 h-8 px-3 text-base font-semibold tracking-tight text-sidebar-foreground">
-        Vault
+      <SidebarGroupLabel
+        className={
+          isBrand
+            ? "mb-2 px-3 text-base font-semibold tracking-tight text-sidebar-foreground"
+            : "px-3"
+        }
+      >
+        {label}
       </SidebarGroupLabel>
       <SidebarMenu className="gap-1">
         {primaryItems.map((item) => {
