@@ -5,7 +5,6 @@ import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { NetWorthCard } from "./NetWorthCard";
 import { CashFlowCard } from "./CashFlowCard";
-import { NetWorthGoalCard } from "./net-worth/net-worth-goal-card";
 import { AddTransactionDropdown } from "~/components/add-transaction-dropdown";
 import { RecentTransactionTable } from "~/components/transactionTable/recent-transaction-table";
 import { CalendarClock, ChevronRight, RefreshCw } from "lucide-react";
@@ -100,12 +99,6 @@ export default function OverviewPage() {
         {data && (
           <div className="space-y-4 sm:pt-3">
             <NetWorthCard />
-            <NetWorthGoalCard
-              history={data.netWorthHistory.map(({ timestamp, value }) => ({
-                timestamp,
-                netValue: value,
-              }))}
-            />
             <CashFlowCard />
 
             <div
