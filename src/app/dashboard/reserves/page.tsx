@@ -12,7 +12,6 @@ import {
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +20,6 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Progress } from "~/components/ui/progress";
-import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { RoundedCurrency } from "~/components/ui/number";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -151,121 +149,127 @@ export default function EnvelopesPage() {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb items={[{ label: "Reserves" }]} />
-      </header>
-      <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-6 p-5 md:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Reserves</h1>
-          </div>
-          <Button onClick={() => setNewDialogOpen(true)}>
-            <Plus />
-            <span className="hidden sm:inline">Add reserve</span>
-            <span className="sm:hidden">Add</span>
-          </Button>
-        </div>
-        {isPending ? (
-          <div className="space-y-5" aria-label="Loading reserves">
-            <Skeleton className="h-44 rounded-xl" />
-            <Skeleton className="h-48 rounded-xl" />
-          </div>
-        ) : !data ? (
-          <div className="rounded-xl border p-6 text-center">
-            <p className="text-sm">Couldn’t load your reserves.</p>
-            <Button
-              className="mt-3"
-              variant="outline"
-              onClick={() => void refetch()}
-            >
-              Try again
+      <main className="flex-1 bg-muted/35">
+        <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
+          <header className="flex min-h-16 items-center gap-2 pr-12 md:gap-3 md:pr-0">
+            <SidebarTrigger />
+            <h1 className="sr-only">Reserves</h1>
+            <Button className="ml-auto" onClick={() => setNewDialogOpen(true)}>
+              <Plus />
+              <span className="hidden sm:inline">Add reserve</span>
+              <span className="sm:hidden">Add</span>
             </Button>
-          </div>
-        ) : (
-          <>
-            <section
-              aria-label="Reserve balances"
-              className="overflow-hidden rounded-xl border bg-card"
-            >
-              <div className="p-5 sm:p-6">
-                <p className="text-sm font-medium">
-                  {data.remaining.isNegative()
-                    ? "Over-allocated"
-                    : "Available to reserve"}
-                </p>
-                <RoundedCurrency
-                  value={data.remaining.abs()}
-                  className={cn(
-                    "mt-1 block text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl",
-                    data.remaining.isNegative() && "text-destructive",
-                  )}
-                />
-                {data.remaining.isNegative() && (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Reduce a reserve or include another liquid account.
-                  </p>
-                )}
+          </header>
+          <div className="space-y-4 sm:pt-3">
+            {isPending ? (
+              <div className="space-y-5" aria-label="Loading reserves">
+                <Skeleton className="h-44 rounded-2xl" />
+                <Skeleton className="h-48 rounded-2xl" />
               </div>
-              <div className="grid grid-cols-2 divide-x border-t bg-muted/30">
-                <div className="min-w-0 p-4 sm:px-6">
-                  <p className="text-xs text-muted-foreground">
-                    Total liquid cash
-                  </p>
-                  <RoundedCurrency
-                    value={data.pool}
-                    className="mt-1 block text-sm font-medium tabular-nums"
-                  />
-                  <Link
-                    href="/dashboard/assets"
-                    className="mt-1 inline-block text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                  >
-                    {data.accounts.length} liquid{" "}
-                    {data.accounts.length === 1 ? "account" : "accounts"}
-                  </Link>
-                </div>
-                <div className="min-w-0 p-4 sm:px-6">
-                  <p className="text-xs text-muted-foreground">Reserved</p>
-                  <RoundedCurrency
-                    value={assigned}
-                    className="mt-1 block text-sm font-medium tabular-nums"
-                  />
-                </div>
+            ) : !data ? (
+              <div className="rounded-2xl border p-6 text-center">
+                <p className="text-sm">Couldn’t load your reserves.</p>
+                <Button
+                  className="mt-3"
+                  variant="outline"
+                  onClick={() => void refetch()}
+                >
+                  Try again
+                </Button>
               </div>
-            </section>
-            <section>
-              <h2 className="mb-3 font-semibold">Your reserves</h2>
-              {data.envelopes.length ? (
-                <div className="divide-y overflow-hidden rounded-xl border bg-card">
-                  {data.envelopes.map((reserve) => (
-                    <ReserveRow
-                      key={reserve.id}
-                      reserve={reserve}
-                      onEdit={editReserve}
-                      onDelete={confirmDelete}
+            ) : (
+              <>
+                <section
+                  aria-label="Reserve balances"
+                  className="overflow-hidden rounded-2xl border bg-card"
+                >
+                  <div className="px-4 py-5 sm:px-7 sm:py-6">
+                    <p className="text-sm font-medium">
+                      {data.remaining.isNegative()
+                        ? "Over-allocated"
+                        : "Available to reserve"}
+                    </p>
+                    <RoundedCurrency
+                      value={data.remaining.abs()}
+                      className={cn(
+                        "mt-1 block text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl",
+                        data.remaining.isNegative() && "text-destructive",
+                      )}
                     />
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed p-10 text-center">
-                  <WalletCards className="mx-auto size-8 text-muted-foreground" />
-                  <h2 className="mt-4 font-medium">No reserves yet</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Start with something important, like taxes or an emergency
-                    fund.
-                  </p>
-                  <Button
-                    className="mt-5"
-                    onClick={() => setNewDialogOpen(true)}
+                    {data.remaining.isNegative() && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Reduce a reserve or include another liquid account.
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 divide-x border-t bg-muted/30">
+                    <div className="min-w-0 px-4 py-3.5 sm:px-7">
+                      <p className="text-xs text-muted-foreground">
+                        Total liquid cash
+                      </p>
+                      <RoundedCurrency
+                        value={data.pool}
+                        className="mt-1 block text-sm font-medium tabular-nums"
+                      />
+                      <Link
+                        href="/dashboard/assets"
+                        className="mt-1 inline-block text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                      >
+                        {data.accounts.length} liquid{" "}
+                        {data.accounts.length === 1 ? "account" : "accounts"}
+                      </Link>
+                    </div>
+                    <div className="min-w-0 px-4 py-3.5 sm:px-7">
+                      <p className="text-xs text-muted-foreground">Reserved</p>
+                      <RoundedCurrency
+                        value={assigned}
+                        className="mt-1 block text-sm font-medium tabular-nums"
+                      />
+                    </div>
+                  </div>
+                </section>
+                <section
+                  aria-labelledby="reserves-list-title"
+                  className="overflow-hidden rounded-2xl border bg-card"
+                >
+                  <h2
+                    id="reserves-list-title"
+                    className="border-b px-4 py-3.5 text-sm font-semibold sm:px-5"
                   >
-                    <Plus /> Add reserve
-                  </Button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                    Your reserves
+                  </h2>
+                  {data.envelopes.length ? (
+                    <div className="divide-y">
+                      {data.envelopes.map((reserve) => (
+                        <ReserveRow
+                          key={reserve.id}
+                          reserve={reserve}
+                          onEdit={editReserve}
+                          onDelete={confirmDelete}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center">
+                      <WalletCards className="mx-auto size-8 text-muted-foreground" />
+                      <h2 className="mt-4 font-medium">No reserves yet</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Start with something important, like taxes or an
+                        emergency fund.
+                      </p>
+                      <Button
+                        className="mt-5"
+                        onClick={() => setNewDialogOpen(true)}
+                      >
+                        <Plus /> Add reserve
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
+        </div>
       </main>
       <NewEnvelopeDialog
         key={`new-reserve-${isNewDialogOpen}`}

@@ -55,7 +55,7 @@ export default function FirePage() {
         <div className="space-y-4 sm:pt-3">
           {isError ? (
             <div className="rounded-2xl border bg-card px-4 py-6 sm:px-5">
-              <h1 className="text-sm font-semibold">FIRE simulator</h1>
+              <h1 className="text-sm font-semibold">Financial independence</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 Could not load your financial data.
               </p>
@@ -64,7 +64,7 @@ export default function FirePage() {
             <Skeleton
               className="h-96 w-full rounded-2xl"
               role="status"
-              aria-label="Loading FIRE simulator"
+              aria-label="Loading financial independence"
             />
           ) : (
             <Tabs
@@ -77,7 +77,7 @@ export default function FirePage() {
                 className="rounded-2xl border bg-card p-4 sm:p-5"
               >
                 <h1 id="fire-heading" className="text-sm font-semibold">
-                  FIRE simulator
+                  Financial independence
                 </h1>
                 <div className="mt-3 flex flex-wrap items-end gap-2">
                   <div className="min-w-28 flex-1 space-y-1 sm:max-w-xs">

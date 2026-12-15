@@ -11,7 +11,6 @@ import {
   PencilIcon,
   PlusIcon,
 } from "lucide-react";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -32,7 +31,6 @@ import {
   RoundedCurrency,
   RoundedNumber,
 } from "~/components/ui/number";
-import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { TableSkeleton } from "~/components/table-skeleton";
 import { HoldingIcon } from "~/components/holdings/holding-icon";
@@ -149,260 +147,251 @@ export function HoldingDetail({
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb
-          items={[
-            {
-              label: type === "asset" ? "Assets" : "Debts",
-              href: `/dashboard/${type === "asset" ? "assets" : "debts"}`,
-            },
-            ...(archivedAt
-              ? [
-                  {
-                    label: "Archived",
-                    href: `/dashboard/${type === "asset" ? "assets" : "debts"}/archived`,
-                  },
-                ]
-              : []),
-            { label: holdingName ?? (type === "asset" ? "Asset" : "Debt") },
-          ]}
-        />
-      </header>
-
-      <main className="mx-auto w-full max-w-screen-lg px-4 py-6 sm:px-6 sm:py-8">
-        {isPending ? (
-          <TableSkeleton />
-        ) : (
-          <div className="flex flex-col gap-8">
-            <section aria-labelledby="holding-title">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex min-w-0 max-w-full items-center gap-4">
-                  <HoldingIcon category={holdingCategory} type={type} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h1
-                        id="holding-title"
-                        className="truncate text-2xl font-semibold tracking-tight sm:text-3xl"
-                      >
-                        {holdingName}
-                      </h1>
-                      {archivedAt && (
-                        <ArchiveIcon className="size-4 shrink-0 text-muted-foreground" />
-                      )}
-                    </div>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {holdingCategory} · {holdingCurrency}
-                      {type === "asset" && isLiquid ? " · Liquid" : ""}
-                    </p>
-                    {archivedAt && (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Archived{" "}
-                        {formatDate({
-                          date: archivedAt,
-                          options: {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          },
-                        })}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  {!archivedAt && (
-                    <Button onClick={onNewHolding}>
-                      <PlusIcon />
-                      Add valuation
-                    </Button>
-                  )}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon">
-                        <MoreHorizontalIcon />
-                        <span className="sr-only">Holding actions</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={onEditHolding}>
-                        <PencilIcon /> Edit holding
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          archivedAt
-                            ? onArchiveHolding()
-                            : setArchiveDialogOpen(true)
-                        }
-                      >
-                        {archivedAt
-                          ? "Restore"
-                          : quantity && !quantity.eq(0)
-                            ? "Change to zero and archive"
-                            : "Archive"}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() =>
-                          confirmHoldingDelete({
-                            itemType: type,
-                            itemName: holdingName,
-                            onConfirm: onDeleteHolding,
-                          })
-                        }
-                      >
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
-              <div className="mt-8 rounded-xl border bg-card p-5 sm:p-6">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      Current value
-                    </p>
-                    <p className="text-4xl font-semibold tracking-tight">
-                      <RoundedCurrency value={holdingComputedValue} />
-                    </p>
-                  </div>
-                  {change && (
-                    <div className="text-right">
-                      <p
-                        className={cn(
-                          "text-sm font-medium",
-                          change.gt(0)
-                            ? "text-financial-positive"
-                            : change.lt(0)
-                              ? "text-financial-negative"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        <RoundedCurrency
-                          value={change}
-                          options={{ signDisplay: "always" }}
-                        />
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        since previous valuation
-                      </p>
-                    </div>
-                  )}
-                </div>
-                {isCategoryStock && (
-                  <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
-                    {quantity && (
-                      <Badge variant="secondary" className="gap-1">
-                        <RoundedNumber value={quantity} />
-                        <span>shares</span>
-                      </Badge>
-                    )}
-                    {latestStockPrice && (
-                      <span className="text-muted-foreground">
-                        {tickerName ?? ticker} ·{" "}
-                        <Currency
-                          value={latestStockPrice}
-                          options={{
-                            currency: holdingCurrency,
-                            maximumFractionDigits: 2,
-                          }}
-                        />
-                        {tickerExchange ? ` · ${tickerExchange}` : ""}
-                      </span>
-                    )}
-                  </div>
-                )}
-                {chartData.length > 1 && (
-                  <div className="mt-5 border-t pt-4 sm:mt-6">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-sm font-medium">Value over time</h2>
-                      <div className="flex rounded-md border p-0.5">
-                        {(["6M", "1Y", "ALL"] as const).map((option) => (
-                          <Button
-                            key={option}
-                            variant={range === option ? "secondary" : "ghost"}
-                            size="sm"
-                            className="h-7 px-2.5"
-                            aria-pressed={range === option}
-                            onClick={() => setRange(option)}
+      <main className="flex-1 bg-muted/35">
+        <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
+          <header className="flex min-h-16 items-center gap-2 pr-12 md:gap-3 md:pr-0">
+            <SidebarTrigger />
+          </header>
+          <div className="space-y-4 sm:pt-3">
+            {isPending ? (
+              <TableSkeleton />
+            ) : (
+              <div className="flex flex-col gap-4">
+                <section aria-labelledby="holding-title">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex min-w-0 max-w-full items-center gap-4">
+                      <HoldingIcon category={holdingCategory} type={type} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h1
+                            id="holding-title"
+                            className="truncate text-2xl font-semibold tracking-tight sm:text-3xl"
                           >
-                            {option}
-                          </Button>
-                        ))}
+                            {holdingName}
+                          </h1>
+                          {archivedAt && (
+                            <ArchiveIcon className="size-4 shrink-0 text-muted-foreground" />
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-sm text-muted-foreground">
+                          {holdingCategory} · {holdingCurrency}
+                          {type === "asset" && isLiquid ? " · Liquid" : ""}
+                        </p>
+                        {archivedAt && (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Archived{" "}
+                            {formatDate({
+                              date: archivedAt,
+                              options: {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              },
+                            })}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <ChartContainer
-                      config={chartConfig}
-                      className="h-44 w-full sm:h-60"
-                    >
-                      <AreaChart accessibilityLayer data={chartData}>
-                        <CartesianGrid vertical={false} />
-                        <XAxis
-                          dataKey="month"
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={8}
-                          minTickGap={24}
-                        />
-                        <YAxis
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={8}
-                          width={68}
-                          tickFormatter={(value: number) =>
-                            mode === "off"
-                              ? formatNumber({
-                                  value,
-                                  options: {
-                                    style: "currency",
-                                    currency: APP_CURRENCY,
-                                    maximumFractionDigits: 0,
-                                    notation: "compact",
-                                  },
-                                })
-                              : "••••"
-                          }
-                        />
-                        <ChartTooltip
-                          cursor={false}
-                          content={<ChartTooltipContent />}
-                        />
-                        <Area
-                          dataKey="value"
-                          type="linear"
-                          stroke="var(--color-value)"
-                          strokeWidth={2}
-                          fill="var(--color-value)"
-                          fillOpacity={0.1}
-                          dot={false}
-                        />
-                      </AreaChart>
-                    </ChartContainer>
+                    <div className="flex gap-2">
+                      {!archivedAt && (
+                        <Button onClick={onNewHolding}>
+                          <PlusIcon />
+                          Add valuation
+                        </Button>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="icon">
+                            <MoreHorizontalIcon />
+                            <span className="sr-only">Holding actions</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={onEditHolding}>
+                            <PencilIcon /> Edit holding
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              archivedAt
+                                ? onArchiveHolding()
+                                : setArchiveDialogOpen(true)
+                            }
+                          >
+                            {archivedAt
+                              ? "Restore"
+                              : quantity && !quantity.eq(0)
+                                ? "Change to zero and archive"
+                                : "Archive"}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() =>
+                              confirmHoldingDelete({
+                                itemType: type,
+                                itemName: holdingName,
+                                onConfirm: onDeleteHolding,
+                              })
+                            }
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
-                )}
-              </div>
-            </section>
+                  <div className="mt-4 rounded-2xl border bg-card px-4 py-5 sm:px-7 sm:py-6">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          Current value
+                        </p>
+                        <p className="text-4xl font-semibold tracking-tight">
+                          <RoundedCurrency value={holdingComputedValue} />
+                        </p>
+                      </div>
+                      {change && (
+                        <div className="text-right">
+                          <p
+                            className={cn(
+                              "text-sm font-medium",
+                              change.gt(0)
+                                ? "text-financial-positive"
+                                : change.lt(0)
+                                  ? "text-financial-negative"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            <RoundedCurrency
+                              value={change}
+                              options={{ signDisplay: "always" }}
+                            />
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            since previous valuation
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    {isCategoryStock && (
+                      <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
+                        {quantity && (
+                          <Badge variant="secondary" className="gap-1">
+                            <RoundedNumber value={quantity} />
+                            <span>shares</span>
+                          </Badge>
+                        )}
+                        {latestStockPrice && (
+                          <span className="text-muted-foreground">
+                            {tickerName ?? ticker} ·{" "}
+                            <Currency
+                              value={latestStockPrice}
+                              options={{
+                                currency: holdingCurrency,
+                                maximumFractionDigits: 2,
+                              }}
+                            />
+                            {tickerExchange ? ` · ${tickerExchange}` : ""}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {chartData.length > 1 && (
+                      <div className="mt-5 border-t pt-4 sm:mt-6">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="text-sm font-medium">
+                            Value over time
+                          </h2>
+                          <div className="flex rounded-md border p-0.5">
+                            {(["6M", "1Y", "ALL"] as const).map((option) => (
+                              <Button
+                                key={option}
+                                variant={
+                                  range === option ? "secondary" : "ghost"
+                                }
+                                size="sm"
+                                className="h-7 px-2.5"
+                                aria-pressed={range === option}
+                                onClick={() => setRange(option)}
+                              >
+                                {option}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                        <ChartContainer
+                          config={chartConfig}
+                          className="h-44 w-full sm:h-60"
+                        >
+                          <AreaChart accessibilityLayer data={chartData}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                              dataKey="month"
+                              tickLine={false}
+                              axisLine={false}
+                              tickMargin={8}
+                              minTickGap={24}
+                            />
+                            <YAxis
+                              tickLine={false}
+                              axisLine={false}
+                              tickMargin={8}
+                              width={68}
+                              tickFormatter={(value: number) =>
+                                mode === "off"
+                                  ? formatNumber({
+                                      value,
+                                      options: {
+                                        style: "currency",
+                                        currency: APP_CURRENCY,
+                                        maximumFractionDigits: 0,
+                                        notation: "compact",
+                                      },
+                                    })
+                                  : "••••"
+                              }
+                            />
+                            <ChartTooltip
+                              cursor={false}
+                              content={<ChartTooltipContent />}
+                            />
+                            <Area
+                              dataKey="value"
+                              type="linear"
+                              stroke="var(--color-value)"
+                              strokeWidth={2}
+                              fill="var(--color-value)"
+                              fillOpacity={0.1}
+                              dot={false}
+                            />
+                          </AreaChart>
+                        </ChartContainer>
+                      </div>
+                    )}
+                  </div>
+                </section>
 
-            <section>
-              <div className="mb-4">
-                <h2 className="text-base font-semibold">Valuation history</h2>
+                <section>
+                  <div className="mb-4">
+                    <h2 className="text-base font-semibold">
+                      Valuation history
+                    </h2>
+                  </div>
+                  <ValuationHistoryList
+                    rows={valueHistory}
+                    readOnly={!!archivedAt}
+                    nextRow={nextValueHistoryRow}
+                    hasMore={hasMoreValueHistory}
+                    isFetchingMore={isFetchingMoreValueHistory}
+                    onLoadMore={onLoadMoreValueHistory}
+                    onEdit={onQuantityEdit}
+                    onDelete={onQuantityDelete}
+                  />
+                </section>
               </div>
-              <ValuationHistoryList
-                rows={valueHistory}
-                readOnly={!!archivedAt}
-                nextRow={nextValueHistoryRow}
-                hasMore={hasMoreValueHistory}
-                isFetchingMore={isFetchingMoreValueHistory}
-                onLoadMore={onLoadMoreValueHistory}
-                onEdit={onQuantityEdit}
-                onDelete={onQuantityDelete}
-              />
-            </section>
+            )}
           </div>
-        )}
+        </div>
       </main>
       <AlertDialog
         open={isArchiveDialogOpen}
@@ -483,7 +472,7 @@ function ValuationHistoryList({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         {rows.length === 0 && (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">
             No valuations yet.
@@ -498,7 +487,7 @@ function ValuationHistoryList({
             <div
               key={row.timestamp.toISOString()}
               className={cn(
-                "group relative flex items-center gap-3 border-b px-4 py-4 last:border-b-0 sm:px-5",
+                "group relative flex items-center gap-3 border-b px-4 py-2 last:border-b-0 sm:px-5",
                 index === 0 && "bg-muted/25",
               )}
             >

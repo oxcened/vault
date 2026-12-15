@@ -18,12 +18,10 @@ import {
 import { toast } from "sonner";
 
 import { HoldingIcon } from "~/components/holdings/holding-icon";
-import { DashboardBreadcrumb } from "~/components/dashboard-breadcrumb";
 import { AmountInput } from "~/components/ui/amount-input";
 import { Button } from "~/components/ui/button";
 import { MonthPicker } from "~/components/ui/month-picker";
 import { Number as FormattedNumber } from "~/components/ui/number";
-import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -42,49 +40,40 @@ export default function MonthEndPage() {
   const { data, isPending } = api.monthEnd.get.useQuery({ month });
 
   return (
-    <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <DashboardBreadcrumb items={[{ label: "Monthly update" }]} />
-      </header>
+    <main className="flex-1 bg-muted/35">
+      <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
+        <header className="flex min-h-16 items-center gap-2 pr-12 md:gap-3 md:pr-0">
+          <SidebarTrigger />
+          <h1 className="sr-only">Monthly update</h1>
+        </header>
+        <div className="space-y-4 sm:pt-3">
+          <BalanceReviews />
 
-      <main className="mx-auto flex w-full max-w-screen-lg flex-col gap-6 p-5 md:py-8">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Monthly update
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review balances and confirm closing market values.
-          </p>
-        </div>
-
-        <BalanceReviews />
-
-        <section aria-labelledby="market-data-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="market-data-heading" className="font-semibold">
-              Market data
-            </h2>
-            <MonthPicker
-              value={month}
-              maxMonth={latestClosableMonth}
-              className="w-full sm:w-auto"
-              onChange={setMonth}
-            />
-          </div>
-          {isPending ? (
-            <div className="space-y-4">
-              <Skeleton className="h-24 rounded-2xl" />
-              <Skeleton className="h-64 rounded-2xl" />
-              <Skeleton className="h-64 rounded-2xl" />
+          <section aria-labelledby="market-data-heading" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="market-data-heading" className="font-semibold">
+                Market data
+              </h2>
+              <MonthPicker
+                value={month}
+                maxMonth={latestClosableMonth}
+                className="w-full sm:w-auto"
+                onChange={setMonth}
+              />
             </div>
-          ) : data ? (
-            <UpdateForm key={month.toISOString()} month={month} data={data} />
-          ) : null}
-        </section>
-      </main>
-    </>
+            {isPending ? (
+              <div className="space-y-4">
+                <Skeleton className="h-24 rounded-2xl" />
+                <Skeleton className="h-64 rounded-2xl" />
+                <Skeleton className="h-64 rounded-2xl" />
+              </div>
+            ) : data ? (
+              <UpdateForm key={month.toISOString()} month={month} data={data} />
+            ) : null}
+          </section>
+        </div>
+      </div>
+    </main>
   );
 }
 

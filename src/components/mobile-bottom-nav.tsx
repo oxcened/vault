@@ -131,7 +131,11 @@ export function MobileBottomNav() {
             className="min-w-48 rounded-xl p-1.5"
           >
             {[
-              { title: "FIRE simulator", href: "/dashboard/fire", icon: Flame },
+              {
+                title: "Financial independence",
+                href: "/dashboard/fire",
+                icon: Flame,
+              },
               {
                 title: "Monthly update",
                 href: "/dashboard/monthly-update",

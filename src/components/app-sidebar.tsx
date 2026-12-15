@@ -85,7 +85,7 @@ const navigation = {
       ],
     },
     {
-      title: "FIRE simulator",
+      title: "Financial independence",
       url: "/dashboard/fire",
       icon: Flame,
       iconClassName: "text-sidebar-foreground",
