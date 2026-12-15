@@ -1,6 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
+import { formatComparisonMonth } from "~/utils/date";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
@@ -17,6 +18,8 @@ import { Percentage, RoundedCurrency } from "~/components/ui/number";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
+
+import { averageMonthlyGain } from "./net-worth/goal-projection";
 
 const chartConfig = {
   value: { label: "Net worth", color: "var(--chart-1)" },
@@ -38,10 +41,18 @@ export function NetWorthCard() {
 
   const snapshot = data.netWorth;
   const change = data.netWorthChange;
-  const history = data.netWorthHistory.map(({ timestamp, value }) => ({
-    month: timestamp.getTime(),
-    value: value.toNumber(),
-  }));
+  const monthlyGain = averageMonthlyGain(
+    data.netWorthHistory.map(({ timestamp, value }) => ({
+      timestamp,
+      netValue: value,
+    })),
+  );
+  const history = data.netWorthHistory
+    .slice(-6)
+    .map(({ timestamp, value }) => ({
+      month: timestamp.getTime(),
+      value: value.toNumber(),
+    }));
 
   return (
     <section
@@ -97,7 +108,11 @@ export function NetWorthCard() {
                     </>
                   )}
                 </span>{" "}
-                since {format(data.previousNetWorthTimestamp, "d MMM")}
+                vs{" "}
+                {formatComparisonMonth(
+                  data.previousNetWorthTimestamp,
+                  snapshot.timestamp,
+                )}
               </p>
             )}
           </>
@@ -188,7 +203,12 @@ export function NetWorthCard() {
       )}
 
       {snapshot && (
-        <dl className="grid grid-cols-2 divide-x border-t bg-muted/25">
+        <dl
+          className={cn(
+            "grid divide-x border-t bg-muted/25",
+            monthlyGain ? "grid-cols-3" : "grid-cols-2",
+          )}
+        >
           <div className="min-w-0 px-4 py-3.5 sm:px-7">
             <dt className="text-xs text-muted-foreground">Assets</dt>
             <dd className="mt-0.5 break-words text-sm font-medium">
@@ -201,6 +221,25 @@ export function NetWorthCard() {
               <RoundedCurrency value={snapshot.totalDebts} />
             </dd>
           </div>
+          {monthlyGain && (
+            <div className="min-w-0 px-4 py-3.5 sm:px-7">
+              <dt className="text-xs text-muted-foreground">
+                Avg. monthly gain
+              </dt>
+              <dd
+                className={cn(
+                  "mt-0.5 break-words text-sm font-medium",
+                  monthlyGain.gt(0) && "text-financial-positive",
+                  monthlyGain.lt(0) && "text-financial-negative",
+                )}
+              >
+                <RoundedCurrency
+                  value={monthlyGain}
+                  options={{ signDisplay: "exceptZero" }}
+                />
+              </dd>
+            </div>
+          )}
         </dl>
       )}
     </section>

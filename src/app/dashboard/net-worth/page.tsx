@@ -32,6 +32,8 @@ import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { formatDate } from "~/utils/date";
 
+import { NetWorthGoalCard } from "./net-worth-goal-card";
+
 type Overview = RouterOutputs["netWorthOverview"]["get"];
 type Range = "6M" | "1Y" | "ALL";
 type AllocationType = "asset" | "debt";
@@ -66,6 +68,7 @@ export default function NetWorthPage() {
           ) : data?.latestNetWorth ? (
             <>
               <NetWorthCard data={data} latest={data.latestNetWorth} />
+              <NetWorthGoalCard history={data.netWorthHistory} />
               {balances.length > 0 && (
                 <Link
                   href="/dashboard/monthly-update#balances"
@@ -85,19 +88,22 @@ export default function NetWorthPage() {
               </div>
             </>
           ) : (
-            <section className="overflow-hidden rounded-2xl border bg-card">
-              <div className="px-4 py-6 sm:px-7">
-                <h1 className="text-sm font-medium text-muted-foreground">
-                  Net worth
-                </h1>
-                <p className="mt-4 text-sm text-muted-foreground">
-                  {data
-                    ? "You don’t have a net worth history yet."
-                    : "Couldn’t load your net worth."}
-                </p>
-              </div>
-              <HoldingsLinks />
-            </section>
+            <>
+              <section className="overflow-hidden rounded-2xl border bg-card">
+                <div className="px-4 py-6 sm:px-7">
+                  <h1 className="text-sm font-medium text-muted-foreground">
+                    Net worth
+                  </h1>
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    {data
+                      ? "You don’t have a net worth history yet."
+                      : "Couldn’t load your net worth."}
+                  </p>
+                </div>
+                <HoldingsLinks />
+              </section>
+              {data && <NetWorthGoalCard history={data.netWorthHistory} />}
+            </>
           )}
         </div>
       </div>

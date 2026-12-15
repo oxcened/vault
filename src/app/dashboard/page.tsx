@@ -3,10 +3,9 @@
 import { api } from "~/trpc/react";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
-import FinancialRunway from "./FinancialRunway";
-import NetWorthForecast from "./NetWorthForecast";
 import { NetWorthCard } from "./NetWorthCard";
 import { CashFlowCard } from "./CashFlowCard";
+import { NetWorthGoalCard } from "./net-worth/net-worth-goal-card";
 import { AddTransactionDropdown } from "~/components/add-transaction-dropdown";
 import { RecentTransactionTable } from "~/components/transactionTable/recent-transaction-table";
 import { CalendarClock, ChevronRight, RefreshCw } from "lucide-react";
@@ -101,6 +100,12 @@ export default function OverviewPage() {
         {data && (
           <div className="space-y-4 sm:pt-3">
             <NetWorthCard />
+            <NetWorthGoalCard
+              history={data.netWorthHistory.map(({ timestamp, value }) => ({
+                timestamp,
+                netValue: value,
+              }))}
+            />
             <CashFlowCard />
 
             <div
@@ -179,24 +184,6 @@ export default function OverviewPage() {
                 </div>
               )}
             </div>
-
-            {data.netWorth && (
-              <section
-                aria-labelledby="outlook-heading"
-                className="rounded-2xl border bg-card"
-              >
-                <h2
-                  id="outlook-heading"
-                  className="border-b px-4 py-3.5 text-sm font-semibold sm:px-5"
-                >
-                  Outlook
-                </h2>
-                <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-                  <NetWorthForecast />
-                  <FinancialRunway />
-                </div>
-              </section>
-            )}
           </div>
         )}
       </div>

@@ -55,7 +55,7 @@ export const dashboardRouter = createTRPCRouter({
           timestamp: { lte: currentMonthEnd },
         },
         orderBy: { timestamp: "desc" },
-        take: 6,
+        take: 7,
         select: {
           netValue: true,
           totalAssets: true,

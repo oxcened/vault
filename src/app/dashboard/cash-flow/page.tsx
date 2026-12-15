@@ -32,7 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { toMonthTimestamp } from "~/utils/date";
+import { formatComparisonMonth, toMonthTimestamp } from "~/utils/date";
 
 type Overview = RouterOutputs["cashFlow"]["getMonthlyCashFlow"];
 type Range = "6M" | "1Y" | "ALL";
@@ -172,7 +172,11 @@ function CashFlowCard({
                 </>
               )}
             </span>{" "}
-            vs {format(data.previousCashFlow.timestamp, "MMMM yyyy")}
+            vs{" "}
+            {formatComparisonMonth(
+              data.previousCashFlow.timestamp,
+              latest.timestamp,
+            )}
           </p>
         )}
       </div>

@@ -1,4 +1,5 @@
-import { type Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { endOfMonth } from "date-fns";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import {
@@ -39,6 +40,51 @@ function aggregateCategories(
 }
 
 export const netWorthOverviewRouter = createTRPCRouter({
+  getGoal: protectedProcedure.query(({ ctx }) =>
+    ctx.db.netWorthGoal.findUnique({
+      where: { createdById: ctx.session.user.id },
+      select: { name: true, target: true, monthlyGain: true },
+    }),
+  ),
+
+  saveGoal: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(1).max(64),
+        target: z
+          .string()
+          .regex(/^\d{1,15}(?:\.\d{1,2})?$/, "Enter a positive target amount.")
+          .refine(
+            (value) => /[1-9]/.test(value),
+            "Enter a target greater than zero.",
+          ),
+        monthlyGain: z
+          .string()
+          .regex(/^\d{1,15}(?:\.\d{1,2})?$/, "Enter a positive monthly gain.")
+          .refine(
+            (value) => /[1-9]/.test(value),
+            "Enter a monthly gain greater than zero.",
+          )
+          .nullish(),
+      }),
+    )
+    .mutation(({ ctx, input }) => {
+      const createdById = ctx.session.user.id;
+      const goal = {
+        name: input.name,
+        target: new Prisma.Decimal(input.target),
+        monthlyGain: input.monthlyGain
+          ? new Prisma.Decimal(input.monthlyGain)
+          : input.monthlyGain,
+      };
+      return ctx.db.netWorthGoal.upsert({
+        where: { createdById },
+        create: { createdById, ...goal },
+        update: goal,
+        select: { name: true, target: true, monthlyGain: true },
+      });
+    }),
+
   get: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
     const netWorthHistory = await ctx.db.netWorth.findMany({

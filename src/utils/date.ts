@@ -35,6 +35,21 @@ export function toPreviousMonthTimestamp(date: Date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1));
 }
 
+export function formatComparisonMonth(previous: Date, current: Date) {
+  if (+toMonthTimestamp(previous) === +toPreviousMonthTimestamp(current)) {
+    return "last month";
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year:
+      previous.getUTCFullYear() === current.getUTCFullYear()
+        ? undefined
+        : "numeric",
+    timeZone: "UTC",
+  }).format(previous);
+}
+
 export function toNextMonthTimestamp(date: Date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1));
 }
