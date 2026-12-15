@@ -62,7 +62,8 @@ export function NetWorthGoalCard({ history }: { history: History }) {
       : undefined;
   const remaining =
     goal && latest ? goal.target.minus(latest.netValue) : undefined;
-  const vaultAverage = open ? averageMonthlyGain(history) : null;
+  const vaultAverage =
+    open || (goal && !goal.monthlyGain) ? averageMonthlyGain(history) : null;
   const projection = goal
     ? projectGoalDate(history, goal.target, undefined, goal.monthlyGain)
     : null;
@@ -188,7 +189,17 @@ export function NetWorthGoalCard({ history }: { history: History }) {
                           month.
                         </>
                       ) : (
-                        "Based on your Vault average."
+                        <>
+                          Based on your Vault average
+                          {vaultAverage && (
+                            <>
+                              {" "}
+                              of <RoundedCurrency value={vaultAverage} /> per
+                              month
+                            </>
+                          )}
+                          .
+                        </>
                       )}
                     </p>
                   </>
