@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { type Prisma } from "@prisma/client";
 import { HoldingIcon } from "~/components/holdings/holding-icon";
+import { formatComparisonMonth } from "~/utils/date";
 
 export function WhatChanged() {
   const { data } = api.dashboard.getSummary.useQuery();
@@ -33,10 +34,14 @@ export function WhatChanged() {
             <div className="px-4 pb-1 pt-3 sm:px-5">
               <p className="text-xs font-medium text-muted-foreground">
                 Biggest net worth drivers
-                {data?.previousNetWorthTimestamp && (
+                {data?.previousNetWorthTimestamp && data.netWorth && (
                   <span className="font-normal">
                     {" "}
-                    · since {format(data.previousNetWorthTimestamp, "d MMM")}
+                    · vs{" "}
+                    {formatComparisonMonth(
+                      data.previousNetWorthTimestamp,
+                      data.netWorth.timestamp,
+                    )}
                   </span>
                 )}
               </p>
