@@ -67,9 +67,10 @@ const sections: {
     title: "Integrations",
     items: [
       {
-        title: "iOS Shortcuts",
-        description: "Create tokens for importing expenses from Shortcuts.",
-        href: "/dashboard/settings/ios-shortcuts",
+        title: "Expense API",
+        description:
+          "Create API keys to log expenses from scripts and automations.",
+        href: "/dashboard/settings/expense-api",
         icon: KeyRound,
       },
     ],
