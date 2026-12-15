@@ -1,3 +1,6 @@
+import Image from "next/image";
+import { useState } from "react";
+import { getHoldingBrand, holdingMarkPath } from "~/lib/holding-brands";
 import type { LucideIcon } from "lucide-react";
 import {
   Banknote,
@@ -27,6 +30,7 @@ type HoldingIconProps = {
   category: string;
   type: "asset" | "debt";
   neutral?: boolean;
+  brandId?: string | null;
 };
 
 type IconConfig = {
@@ -206,7 +210,36 @@ export function getHoldingAccent(
   return getIconConfig(category, type).color;
 }
 
-export function HoldingIcon({ category, type, neutral }: HoldingIconProps) {
+export function HoldingIcon({
+  category,
+  type,
+  neutral,
+  brandId,
+}: HoldingIconProps) {
+  const [failedBrandId, setFailedBrandId] = useState<string>();
+  const brand = getHoldingBrand(brandId);
+  if (brand && brand.id !== failedBrandId) {
+    return (
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-border",
+          neutral ? "size-7" : "size-9",
+        )}
+      >
+        <Image
+          key={brand.id}
+          src={holdingMarkPath(brand.id)}
+          alt={brand.name}
+          width={36}
+          height={36}
+          unoptimized
+          className="size-full object-contain"
+          onError={() => setFailedBrandId(brand.id)}
+        />
+      </span>
+    );
+  }
+
   const config = getIconConfig(category, type);
   const Icon = config.icon ?? CircleHelp;
 

@@ -1,9 +1,12 @@
 "use client";
 
+import { getHoldingBrand } from "~/lib/holding-brands";
+import { HoldingBrandSelect } from "~/components/holdings/holding-brand-select";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { holdingBrandSchema } from "~/trpc/schemas/holdingBrand";
 import * as yup from "yup";
 import { Button } from "~/components/ui/button";
 import {
@@ -34,6 +37,7 @@ import { api } from "~/trpc/react";
 const editDebtSchema = yup.object({
   id: yup.string().required(),
   name: yup.string().label("Name").required(),
+  brandId: holdingBrandSchema,
   categoryId: yup.string().label("Category").required(),
   currency: yup.string().label("Currency").required(),
 });
@@ -42,6 +46,7 @@ type EditDebtDialogProps = {
   debt?: {
     id: string;
     name: string;
+    brandId?: string | null;
     categoryId: string;
     currency: string;
   } | null;
@@ -61,6 +66,7 @@ export default function EditDebtDialog({
     defaultValues: {
       id: debt?.id ?? "",
       name: debt?.name ?? "",
+      brandId: getHoldingBrand(debt?.brandId)?.id ?? null,
       categoryId: debt?.categoryId ?? "",
       currency: debt?.currency ?? "",
     },
@@ -101,6 +107,20 @@ export default function EditDebtDialog({
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="brandId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand</FormLabel>
+                    <HoldingBrandSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}

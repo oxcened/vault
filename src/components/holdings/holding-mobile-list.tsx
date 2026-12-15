@@ -64,6 +64,7 @@ export function HoldingMobileList<T extends Holding>({
               aria-label={`View ${holding.name}`}
             >
               <HoldingIcon
+                brandId={holding.brandId}
                 category={holding.categoryName ?? "Other"}
                 type={type}
                 neutral

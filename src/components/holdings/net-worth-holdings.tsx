@@ -37,6 +37,7 @@ export type Holding = {
   valueInTarget: Decimal;
   categoryId: string | null;
   categoryName: string | null;
+  brandId?: string | null;
   id: string;
   name: string;
   currency: string;

@@ -140,6 +140,7 @@ export default function AssetDetailPage() {
         holdingComputedValue={data?.computedValue}
         quantity={data?.latestQuantity?.quantity}
         holdingName={data?.name}
+        holdingBrandId={data?.brandId}
         holdingCategory={data?.category?.name}
         isLiquid={data?.isLiquid}
         type="asset"
@@ -169,6 +170,7 @@ export default function AssetDetailPage() {
                 id: data.id,
                 name: data.name,
                 categoryId: data.categoryId,
+                brandId: data.brandId,
                 currency: data.currency,
                 tickerId: data.tickerId,
                 isLiquid: data.isLiquid,

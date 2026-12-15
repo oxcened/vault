@@ -200,6 +200,7 @@ export const netWorthOverviewRouter = createTRPCRouter({
             id: item.assetId,
             name: item.assetName,
             category: item.categoryName,
+            brandId: item.brandId,
             kind: "asset" as const,
             change: item.valueInTarget.minus(
               previousAssetValues.get(item.assetId) ?? DECIMAL_ZERO,
@@ -209,6 +210,7 @@ export const netWorthOverviewRouter = createTRPCRouter({
             id: item.debtId,
             name: item.debtName,
             category: item.categoryName,
+            brandId: item.brandId,
             kind: "debt" as const,
             change: (previousDebtValues.get(item.debtId) ?? DECIMAL_ZERO).minus(
               item.valueInTarget,

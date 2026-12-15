@@ -136,6 +136,7 @@ export default function DebtDetailPage() {
         holdingComputedValue={data?.computedValue}
         quantity={data?.latestQuantity?.quantity}
         holdingName={data?.name}
+        holdingBrandId={data?.brandId}
         holdingCategory={data?.category?.name}
         type="debt"
         archivedAt={data?.archivedAt}
@@ -164,6 +165,7 @@ export default function DebtDetailPage() {
                 id: data.id,
                 name: data.name,
                 categoryId: data.categoryId,
+                brandId: data.brandId,
                 currency: data.currency,
               }
             : undefined

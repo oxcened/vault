@@ -122,6 +122,7 @@ export const dashboardRouter = createTRPCRouter({
               id: asset.assetId,
               name: asset.assetName,
               category: asset.categoryName,
+              brandId: asset.brandId,
               kind: "asset" as const,
               change: asset.valueInTarget.minus(
                 previousAssetsById.get(asset.assetId)?.valueInTarget ?? 0,
@@ -131,6 +132,7 @@ export const dashboardRouter = createTRPCRouter({
               id: debt.debtId,
               name: debt.debtName,
               category: debt.categoryName,
+              brandId: debt.brandId,
               kind: "debt" as const,
               change: (
                 previousDebtsById.get(debt.debtId)?.valueInTarget ??

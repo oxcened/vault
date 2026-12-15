@@ -77,6 +77,7 @@ export function HoldingDetail({
   holdingCurrency,
   holdingComputedValue,
   holdingName,
+  holdingBrandId,
   holdingCategory = "Other",
   isLiquid = false,
   isCategoryStock = false,
@@ -101,6 +102,7 @@ export function HoldingDetail({
   onLoadMoreValueHistory,
 }: {
   holdingName?: string;
+  holdingBrandId?: string | null;
   holdingCategory?: string;
   isLiquid?: boolean;
   isPending: boolean;
@@ -160,7 +162,11 @@ export function HoldingDetail({
                 <section aria-labelledby="holding-title">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 max-w-full items-center gap-4">
-                      <HoldingIcon category={holdingCategory} type={type} />
+                      <HoldingIcon
+                        category={holdingCategory}
+                        type={type}
+                        brandId={holdingBrandId}
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h1

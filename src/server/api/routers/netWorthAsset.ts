@@ -1,3 +1,4 @@
+import { holdingBrandSchema } from "~/trpc/schemas/holdingBrand";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
@@ -35,6 +36,7 @@ export const netWorthAssetRouter = createTRPCRouter({
         const assetRecord = await tx.netWorthAsset.create({
           data: {
             name: input.name,
+            brandId: input.brandId,
             currency: input.currency,
             isLiquid: input.isLiquid,
             includeInFire: input.includeInFire,
@@ -256,6 +258,7 @@ export const netWorthAssetRouter = createTRPCRouter({
         id: yup.string().required(),
         name: yup.string(),
         categoryId: yup.string(),
+        brandId: holdingBrandSchema,
         archivedAt: yup.date().nullable(),
         tickerId: yup.string(),
         currency: yup.string(),

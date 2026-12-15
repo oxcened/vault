@@ -50,6 +50,7 @@ export function WhatChanged() {
                     className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:px-5"
                   >
                     <HoldingIcon
+                      brandId={item.brandId}
                       category={item.category}
                       type={item.kind}
                       neutral

@@ -1,9 +1,11 @@
+import { holdingBrandSchema } from "~/trpc/schemas/holdingBrand";
 import * as yup from "yup";
 import { safeEvaluate } from "~/utils/number";
 
 export const createNetWorthAssetSchema = yup.object({
   name: yup.string().label("Name").required(),
   categoryId: yup.string().label("Category").required(),
+  brandId: holdingBrandSchema,
   currency: yup.string().label("Currency").required(),
   initialQuantity: yup
     .string()
@@ -19,6 +21,7 @@ export const updateNetWorthAssetSchema = yup.object({
   id: yup.string().label("Asset ID").required(),
   name: yup.string().label("Name").required(),
   categoryId: yup.string().label("Category").required(),
+  brandId: holdingBrandSchema,
   currency: yup.string().label("Currency").required(),
   tickerId: yup.string().label("Stock ticker"),
   isLiquid: yup.boolean().required(),

@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldingBrandSelect } from "~/components/holdings/holding-brand-select";
 import { Calculator, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "~/components/ui/button";
@@ -63,6 +64,7 @@ export default function NewAssetDialog({
   });
   const form = useForm({
     defaultValues: {
+      brandId: null,
       categoryId: "",
       currency: APP_CURRENCY,
       name: "",
@@ -124,6 +126,20 @@ export default function NewAssetDialog({
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="brandId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand</FormLabel>
+                    <HoldingBrandSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="categoryId"

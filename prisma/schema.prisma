@@ -127,6 +127,7 @@ model NetWorthAsset {
   id          String                  @id @default(cuid())
   name        String
   categoryId  String
+  brandId     String?
   tickerId    String?
   currency    String
   createdAt   DateTime                @default(now())
@@ -158,6 +159,7 @@ model NetWorthDebt {
   id          String                 @id @default(cuid())
   name        String
   categoryId  String
+  brandId     String?
   currency    String
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt

@@ -119,6 +119,7 @@ function BalanceReviews() {
                 className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
               >
                 <HoldingIcon
+                  brandId={balance.brandId}
                   category={balance.category}
                   type={balance.kind}
                   neutral

@@ -75,11 +75,16 @@ export async function getAssetValuesForUserMonth({
     stockTicker: string | null;
     categoryId: string;
     categoryName: string;
+    brandId: string | null;
     assetArchivedAt: Date | null;
     isLiquid: boolean;
   }[]
 > {
-  return db.$queryRaw`SELECT * FROM get_asset_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR)`;
+  return db.$queryRaw`
+    SELECT balance.*, holding."brandId"
+    FROM get_asset_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR) AS balance
+    LEFT JOIN "NetWorthAsset" AS holding ON holding."id" = balance."assetId"
+  `;
 }
 
 export async function getDebtValuesForUserMonth({
@@ -104,10 +109,15 @@ export async function getDebtValuesForUserMonth({
     debtName: string;
     categoryId: string;
     categoryName: string;
+    brandId: string | null;
     debtArchivedAt: Date | null;
   }[]
 > {
-  return db.$queryRaw`SELECT * FROM get_debt_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR)`;
+  return db.$queryRaw`
+    SELECT balance.*, holding."brandId"
+    FROM get_debt_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR) AS balance
+    LEFT JOIN "NetWorthDebt" AS holding ON holding."id" = balance."debtId"
+  `;
 }
 
 export async function getConvertedTransactionsForUserMonth({

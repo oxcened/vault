@@ -1,5 +1,7 @@
 "use client";
 
+import { getHoldingBrand } from "~/lib/holding-brands";
+import { HoldingBrandSelect } from "~/components/holdings/holding-brand-select";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
@@ -38,6 +40,7 @@ type EditAssetDialogProps = {
   asset?: {
     id: string;
     name: string;
+    brandId?: string | null;
     categoryId: string | null;
     currency: string;
     tickerId?: string | null;
@@ -60,6 +63,7 @@ export default function EditAssetDialog({
     defaultValues: {
       id: asset?.id ?? "",
       name: asset?.name ?? "",
+      brandId: getHoldingBrand(asset?.brandId)?.id ?? null,
       categoryId: asset?.categoryId ?? "",
       currency: asset?.currency ?? "",
       tickerId: asset?.tickerId ?? "",
@@ -126,6 +130,20 @@ export default function EditAssetDialog({
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="brandId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand</FormLabel>
+                    <HoldingBrandSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="categoryId"

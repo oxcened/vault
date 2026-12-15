@@ -157,6 +157,7 @@ export const monthEndRouter = createTRPCRouter({
     const select = {
       id: true,
       name: true,
+      brandId: true,
       category: { select: { name: true } },
       quantities: {
         where: {
@@ -179,20 +180,22 @@ export const monthEndRouter = createTRPCRouter({
       ...assets.map((asset) => ({ ...asset, kind: "asset" as const })),
       ...debts.map((debt) => ({ ...debt, kind: "debt" as const })),
     ]
-      .flatMap(({ id, name, category, kind, quantities: [balance] }) =>
-        balance &&
-        balance.timestamp < previousMonth &&
-        !balance.quantity.isZero()
-          ? [
-              {
-                id,
-                name,
-                category: category.name,
-                kind,
-                timestamp: balance.timestamp,
-              },
-            ]
-          : [],
+      .flatMap(
+        ({ id, name, brandId, category, kind, quantities: [balance] }) =>
+          balance &&
+          balance.timestamp < previousMonth &&
+          !balance.quantity.isZero()
+            ? [
+                {
+                  id,
+                  name,
+                  category: category.name,
+                  brandId,
+                  kind,
+                  timestamp: balance.timestamp,
+                },
+              ]
+            : [],
       )
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }),

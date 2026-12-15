@@ -1,3 +1,4 @@
+import { holdingBrandSchema } from "~/trpc/schemas/holdingBrand";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
@@ -32,6 +33,7 @@ export const netWorthDebtRouter = createTRPCRouter({
         const debtRecord = await tx.netWorthDebt.create({
           data: {
             name: input.name,
+            brandId: input.brandId,
             currency: input.currency,
             category: { connect: { id: input.categoryId } },
             createdBy: { connect: { id: ctx.session.user.id } },
@@ -204,6 +206,7 @@ export const netWorthDebtRouter = createTRPCRouter({
         id: yup.string().required(),
         name: yup.string(),
         categoryId: yup.string(),
+        brandId: holdingBrandSchema,
         archivedAt: yup.date().nullable(),
         currency: yup.string(),
       }),
