@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight, EyeClosed, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -61,37 +60,21 @@ export function DashboardEntryGate({
           aria-modal="true"
           aria-labelledby="entry-gate-title"
         >
-          <div className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-2xl shadow-black/10 sm:p-8">
-            <div className="mb-8 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <ShieldCheck className="size-4" />
-                </div>
-                Vault
-              </div>
-              <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                Private by default
-              </span>
-            </div>
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl">
+            <h1
+              id="entry-gate-title"
+              className="text-xl font-semibold tracking-tight"
+            >
+              Welcome back, {user.name.split(" ")[0]}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose how you’d like to view your dashboard.
+            </p>
 
-            <div className="mb-7">
-              <h1
-                id="entry-gate-title"
-                className="text-2xl font-semibold tracking-tight"
-              >
-                Welcome back, {user.name.split(" ")[0]}
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Choose your privacy settings before entering your dashboard.
-              </p>
-            </div>
-
-            <div className="mb-5 flex items-center gap-3 rounded-2xl border bg-muted/35 p-3">
-              <Avatar className="size-11 rounded-xl">
+            <div className="mt-6 flex items-center gap-3">
+              <Avatar className="size-10">
                 <AvatarImage src={user.image} alt={user.name} />
-                <AvatarFallback className="rounded-xl bg-blue-500/10 font-semibold text-blue-600 dark:text-blue-300">
-                  {initials || "V"}
-                </AvatarFallback>
+                <AvatarFallback>{initials || "V"}</AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{user.name}</p>
@@ -101,43 +84,33 @@ export function DashboardEntryGate({
               </div>
               <Link
                 href="/api/auth/signout"
-                className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                aria-label="Sign out"
-                title="Sign out"
+                className="shrink-0 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                <LogOut className="size-4" />
+                Sign out
               </Link>
             </div>
 
-            <div className="mb-7 flex items-center gap-3 rounded-2xl border p-4">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                <EyeClosed className="size-4" />
-              </div>
-              <div className="min-w-0 flex-1">
+            <div className="my-6 flex items-center justify-between gap-4 border-y py-4">
+              <div>
                 <label
                   htmlFor="entry-hide-amounts"
                   className="text-sm font-medium"
                 >
                   Hide amounts
                 </label>
-                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  Blur balances and values across Vault.
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Blur balances and values.
                 </p>
               </div>
               <Switch
                 id="entry-hide-amounts"
                 checked={mode !== "off"}
                 onCheckedChange={(checked) => setMode(checked ? "blur" : "off")}
-                aria-label="Hide amounts"
               />
             </div>
 
-            <Button
-              className="h-11 w-full rounded-xl"
-              onClick={continueToDashboard}
-            >
-              Continue to Vault
-              <ArrowRight className="size-4" />
+            <Button className="w-full" onClick={continueToDashboard}>
+              Continue
             </Button>
           </div>
         </div>
