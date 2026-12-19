@@ -312,6 +312,47 @@ describe("user isolation", () => {
   });
 });
 
+describe("holding valuation history", () => {
+  it("returns all months for the chart while keeping the list paginated", async () => {
+    const quantities = Array.from({ length: 26 }, (_, index) => ({
+      timestamp: new Date(Date.UTC(2022, index, 1)),
+      quantity: index + 1,
+    }));
+    const holding = {
+      createdById: alice,
+      categoryId: holdingCategory,
+      currency: "EUR",
+      quantities: { create: quantities },
+    };
+    const asset = await db.netWorthAsset.create({
+      data: { ...holding, name: "Savings history" },
+    });
+    const debt = await db.netWorthDebt.create({
+      data: { ...holding, name: "Loan history" },
+    });
+    const assetHistory = caller(netWorthAssetRouter, alice).getValueHistory;
+    const debtHistory = caller(netWorthDebtRouter, alice).getValueHistory;
+    const [assetPage, assetAll, debtPage, debtAll] = await Promise.all([
+      assetHistory({ assetId: asset.id }),
+      assetHistory({ assetId: asset.id, limit: null }),
+      debtHistory({ debtId: debt.id }),
+      debtHistory({ debtId: debt.id, limit: null }),
+    ]);
+
+    for (const [page, all] of [
+      [assetPage, assetAll],
+      [debtPage, debtAll],
+    ] as const) {
+      expect(page.items).toHaveLength(25);
+      expect(page.nextCursor).toBeDefined();
+      expect(all.items).toHaveLength(26);
+      expect(all.items.slice(0, 25)).toEqual(page.items);
+      expect(all.items.at(-1)).toEqual(page.nextItem);
+      expect(all.nextCursor).toBeUndefined();
+    }
+  });
+});
+
 describe("month-end market data", () => {
   it("saves closing prices and exchange rates for the selected month", async () => {
     const ticker = await db.stockTicker.create({

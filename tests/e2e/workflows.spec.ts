@@ -87,3 +87,119 @@ test("persists FIRE scenario inputs after refresh", async ({ page }) => {
   await expect(page.getByLabel("Current age")).toHaveValue("35");
   await expect(page.getByLabel("Invested capital")).toHaveValue("50,000.00");
 });
+
+test("shows recorded valuations and change details on mobile", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.netWorthCategory.create({
+    data: { name: "Browser test stock", type: "ASSET", isStock: true },
+  });
+  const firstMonth = new Date("2022-01-01T00:00:00Z");
+  const february = new Date("2024-02-01T00:00:00Z");
+  const ticker = await db.stockTicker.create({
+    data: {
+      ticker: "BROWSER",
+      exchange: "TEST",
+      name: "Browser stock",
+      prices: {
+        create: Array.from({ length: 27 }, (_, index) => ({
+          timestamp: new Date(Date.UTC(2022, index, 1)),
+          price: 10 + index,
+        })).filter(
+          ({ timestamp }) =>
+            timestamp.toISOString() !== "2024-01-01T00:00:00.000Z",
+        ),
+      },
+    },
+  });
+  const asset = await db.netWorthAsset.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      tickerId: ticker.id,
+      name: "Browser stock holding",
+      currency: "EUR",
+      quantities: {
+        create: [
+          { timestamp: firstMonth, quantity: 1 },
+          { timestamp: february, quantity: 2 },
+        ],
+      },
+    },
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dashboard/assets/${asset.id}`);
+  const history = page.getByRole("region", { name: "Valuation history" });
+  const carriedRow = history.getByRole("button", {
+    name: /Mar 2024.*2 shares carried forward/,
+  });
+  await expect(carriedRow).toBeVisible();
+  await carriedRow.click();
+  await expect(
+    history.getByRole("heading", { name: "Change since Feb 2024" }),
+  ).toBeVisible();
+  await expect(
+    history.getByText("Stock price", { exact: true }).first(),
+  ).toBeVisible();
+
+  await history.getByRole("button", { name: "Recorded entries" }).click();
+  await expect(carriedRow).toHaveCount(0);
+  await expect(
+    history.getByRole("button", { name: /Jan 2022.*Recorded/ }),
+  ).toBeVisible();
+  await expect(
+    history.getByRole("button", { name: "Manage Feb 2024 valuation" }),
+  ).toBeVisible();
+
+  await expect(
+    page.getByRole("button", { name: "View Jan 2024 valuation" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Months without a snapshot use the last known value."),
+  ).toBeVisible();
+  const curve = page.locator(".recharts-area-curve");
+  await expect(curve).toHaveAttribute("d", /^M[^M]+$/);
+  const coordinates =
+    (await curve.getAttribute("d"))
+      ?.split(/[ML]/)
+      .slice(1)
+      .map((point) => point.split(",").map(Number)) ?? [];
+  expect(
+    coordinates.slice(1).every(([x], index) => x !== coordinates[index]?.[0]),
+  ).toBe(true);
+  expect(
+    coordinates.slice(1).some(([, y], index) => y === coordinates[index]?.[1]),
+  ).toBe(true);
+  const point = page.getByRole("button", { name: "View Feb 2024 valuation" });
+  const marker = point.locator("circle").last();
+  const hoverMarker = page.locator(".recharts-active-dot circle");
+  await expect(marker).toHaveCSS("opacity", "0");
+  await point.hover();
+  await expect(marker).toHaveCSS("opacity", "0");
+  await expect(hoverMarker).toBeVisible();
+  await expect(hoverMarker).toHaveAttribute(
+    "cx",
+    (await marker.getAttribute("cx")) ?? "",
+  );
+  await point.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(point).toBeFocused();
+  await expect(marker).toHaveCSS("opacity", "1");
+  await point.press("Enter");
+  const chartDetails = page.getByRole("region", {
+    name: "Selected chart valuation",
+  });
+  await expect(
+    chartDetails.getByRole("heading", { name: "Change since Dec 2023" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "ALL", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "View Jan 2022 valuation" }),
+  ).toBeVisible();
+});

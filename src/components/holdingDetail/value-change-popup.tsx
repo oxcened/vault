@@ -8,7 +8,7 @@ import { HelpCircleIcon } from "lucide-react";
 import { Currency, Number } from "../ui/number";
 import { type ValueHistoryRow } from "./holding-detail";
 import { Separator } from "../ui/separator";
-import Decimal from "decimal.js";
+import { getValueChange } from "./value-history";
 import { cn } from "~/lib/utils";
 
 export function ValueChangePopup({
@@ -18,25 +18,12 @@ export function ValueChangePopup({
   row: ValueHistoryRow;
   previousRow: ValueHistoryRow;
 }) {
-  const qtyDelta = row.quantity
-    .minus(previousRow.quantity)
-    .mul(previousRow.stockPrice ?? new Decimal(1))
-    .mul(previousRow.fxRate ?? new Decimal(1));
-  const stockDelta = row.quantity
-    .mul(
-      (row.stockPrice ?? new Decimal(1)).minus(
-        previousRow.stockPrice ?? new Decimal(1),
-      ),
-    )
-    .mul(previousRow.fxRate ?? new Decimal(1));
-  const fxRateDelta = row.quantity
-    .mul(row.stockPrice ?? new Decimal(1))
-    .mul(
-      (row.fxRate ?? new Decimal(1)).minus(
-        previousRow.fxRate ?? new Decimal(1),
-      ),
-    );
-  const totalDelta = row.valueInTarget.minus(previousRow.valueInTarget);
+  const {
+    quantity: qtyDelta,
+    stockPrice: stockDelta,
+    fxRate: fxRateDelta,
+    total: totalDelta,
+  } = getValueChange(row, previousRow);
 
   return (
     <Popover>

@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type Decimal from "decimal.js";
-import { format } from "date-fns";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ArchiveIcon,
+  ChevronDownIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -13,12 +12,6 @@ import {
 } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "~/components/ui/chart";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,15 +27,17 @@ import {
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { TableSkeleton } from "~/components/table-skeleton";
 import { HoldingIcon } from "~/components/holdings/holding-icon";
-import { HistoryDot } from "~/components/ui/history-dot";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { formatDate } from "~/utils/date";
-import { formatNumber } from "~/utils/number";
-import { ValueChangePopup } from "./value-change-popup";
-import { ValuePopup } from "./value-popup";
-import { usePrivacy } from "~/components/privacy";
+import { ValuationChart } from "./valuation-chart";
+import {
+  ValuationBreakdown,
+  ValuationInputAmount,
+  type ValuationInput,
+} from "./valuation-breakdown";
+import { formatSnapshotMonth, isRecorded } from "./value-history";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,14 +63,11 @@ export type ValueHistoryRow = {
   valueInTarget: Decimal;
 };
 
-type Range = "6M" | "1Y" | "ALL";
-const chartConfig = {
-  value: { label: "Value", color: "var(--chart-3)" },
-} satisfies ChartConfig;
-
+export type HistoryRange = "6M" | "1Y" | "ALL";
 export function HoldingDetail({
   holdingCurrency,
   holdingComputedValue,
+  valueAsOf,
   holdingName,
   holdingBrandId,
   holdingCategory = "Other",
@@ -87,6 +79,13 @@ export function HoldingDetail({
   tickerExchange,
   tickerName,
   valueHistory = [],
+  historyRange,
+  onHistoryRangeChange,
+  recordedOnly,
+  onRecordedOnlyChange,
+  allValueHistory,
+  allValueHistoryError,
+  onRetryAllValueHistory,
   nextValueHistoryRow,
   hasMoreValueHistory = false,
   isFetchingMoreValueHistory = false,
@@ -107,6 +106,7 @@ export function HoldingDetail({
   isLiquid?: boolean;
   isPending: boolean;
   holdingComputedValue?: Decimal;
+  valueAsOf?: Date;
   holdingCurrency?: string;
   isCategoryStock?: boolean;
   ticker?: string;
@@ -114,6 +114,13 @@ export function HoldingDetail({
   tickerExchange?: string;
   latestStockPrice?: Decimal;
   valueHistory?: ValueHistoryRow[];
+  historyRange: HistoryRange;
+  onHistoryRangeChange: (range: HistoryRange) => void;
+  recordedOnly: boolean;
+  onRecordedOnlyChange: (recordedOnly: boolean) => void;
+  allValueHistory?: ValueHistoryRow[];
+  allValueHistoryError: boolean;
+  onRetryAllValueHistory: () => void;
   nextValueHistoryRow?: ValueHistoryRow;
   hasMoreValueHistory?: boolean;
   isFetchingMoreValueHistory?: boolean;
@@ -128,24 +135,37 @@ export function HoldingDetail({
   onDeleteHolding: () => void;
   onLoadMoreValueHistory: () => void;
 }) {
-  const { mode } = usePrivacy();
-  const [range, setRange] = useState<Range>("1Y");
   const [isArchiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const { confirm: confirmHoldingDelete, modal: holdingDeleteModal } =
     useConfirmDelete();
-  const previousValue = valueHistory[1]?.valueInTarget;
+  const previous = valueHistory[1];
   const change =
-    holdingComputedValue && previousValue
-      ? holdingComputedValue.minus(previousValue)
-      : undefined;
-  const count = range === "6M" ? 6 : range === "1Y" ? 12 : valueHistory.length;
-  const chartData = valueHistory
-    .slice(0, count)
-    .toReversed()
-    .map((item) => ({
-      month: format(item.timestamp, "MMM yy"),
-      value: item.valueInTarget.toNumber(),
-    }));
+    previous && holdingComputedValue?.minus(previous.valueInTarget);
+  const input = {
+    isStock: isCategoryStock,
+    currency: holdingCurrency ?? APP_CURRENCY,
+  };
+  const fullHistory = hasMoreValueHistory ? allValueHistory : valueHistory;
+  const fullHistoryStatus = (
+    <div
+      role="status"
+      className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
+    >
+      {allValueHistoryError ? (
+        <>
+          Couldn’t load full history.
+          <Button variant="outline" size="sm" onClick={onRetryAllValueHistory}>
+            Retry
+          </Button>
+        </>
+      ) : (
+        <>
+          <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
+          Loading full history
+        </>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -253,10 +273,23 @@ export function HoldingDetail({
                           Current value
                         </p>
                         <p className="text-4xl font-semibold tracking-tight">
-                          <RoundedCurrency value={holdingComputedValue} />
+                          {holdingComputedValue ? (
+                            <RoundedCurrency value={holdingComputedValue} />
+                          ) : (
+                            "—"
+                          )}
                         </p>
+                        {valueAsOf && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            As of{" "}
+                            {formatDate({
+                              date: valueAsOf,
+                              options: { dateStyle: "medium", timeZone: "UTC" },
+                            })}
+                          </p>
+                        )}
                       </div>
-                      {change && (
+                      {change && previous && (
                         <div className="text-right">
                           <p
                             className={cn(
@@ -274,7 +307,7 @@ export function HoldingDetail({
                             />
                           </p>
                           <p className="text-[11px] text-muted-foreground">
-                            since previous valuation
+                            since {formatSnapshotMonth(previous.timestamp)}
                           </p>
                         </div>
                       )}
@@ -302,97 +335,74 @@ export function HoldingDetail({
                         )}
                       </div>
                     )}
-                    {chartData.length > 1 && (
-                      <div className="mt-5 border-t pt-4 sm:mt-6">
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                          <h2 className="text-sm font-medium">
-                            Value over time
-                          </h2>
-                          <div className="flex rounded-md border p-0.5">
-                            {(["6M", "1Y", "ALL"] as const).map((option) => (
-                              <Button
-                                key={option}
-                                variant={
-                                  range === option ? "secondary" : "ghost"
-                                }
-                                size="sm"
-                                className="h-7 px-2.5"
-                                aria-pressed={range === option}
-                                onClick={() => setRange(option)}
-                              >
-                                {option}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                        <ChartContainer
-                          config={chartConfig}
-                          className="h-44 w-full sm:h-60"
-                        >
-                          <AreaChart accessibilityLayer data={chartData}>
-                            <CartesianGrid vertical={false} />
-                            <XAxis
-                              dataKey="month"
-                              tickLine={false}
-                              axisLine={false}
-                              tickMargin={8}
-                              minTickGap={24}
-                            />
-                            <YAxis
-                              tickLine={false}
-                              axisLine={false}
-                              tickMargin={8}
-                              width={68}
-                              tickFormatter={(value: number) =>
-                                mode === "off"
-                                  ? formatNumber({
-                                      value,
-                                      options: {
-                                        style: "currency",
-                                        currency: APP_CURRENCY,
-                                        maximumFractionDigits: 0,
-                                        notation: "compact",
-                                      },
-                                    })
-                                  : "••••"
-                              }
-                            />
-                            <ChartTooltip
-                              cursor={false}
-                              content={<ChartTooltipContent />}
-                            />
-                            <Area
-                              dataKey="value"
-                              type="linear"
-                              stroke="var(--color-value)"
-                              strokeWidth={2}
-                              fill="var(--color-value)"
-                              fillOpacity={0.1}
-                              dot={false}
-                            />
-                          </AreaChart>
-                        </ChartContainer>
-                      </div>
+                    {valueHistory.length > 0 && (
+                      <ValuationChart
+                        range={historyRange}
+                        onRangeChange={onHistoryRangeChange}
+                        history={
+                          historyRange === "ALL" ? fullHistory : valueHistory
+                        }
+                        nextRow={
+                          historyRange === "ALL"
+                            ? undefined
+                            : nextValueHistoryRow
+                        }
+                        input={input}
+                        loading={fullHistoryStatus}
+                      />
                     )}
                   </div>
                 </section>
 
-                <section>
-                  <div className="mb-4">
-                    <h2 className="text-base font-semibold">
+                <section aria-labelledby="valuation-history-title">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="valuation-history-title"
+                      className="text-base font-semibold"
+                    >
                       Valuation history
                     </h2>
+                    <div
+                      className="flex rounded-md border bg-card p-0.5"
+                      role="group"
+                      aria-label="Valuation history view"
+                    >
+                      <Button
+                        variant={recordedOnly ? "ghost" : "secondary"}
+                        size="sm"
+                        aria-pressed={!recordedOnly}
+                        onClick={() => onRecordedOnlyChange(false)}
+                      >
+                        All months
+                      </Button>
+                      <Button
+                        variant={recordedOnly ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={recordedOnly}
+                        onClick={() => onRecordedOnlyChange(true)}
+                      >
+                        Recorded entries
+                      </Button>
+                    </div>
                   </div>
-                  <ValuationHistoryList
-                    rows={valueHistory}
-                    readOnly={!!archivedAt}
-                    nextRow={nextValueHistoryRow}
-                    hasMore={hasMoreValueHistory}
-                    isFetchingMore={isFetchingMoreValueHistory}
-                    onLoadMore={onLoadMoreValueHistory}
-                    onEdit={onQuantityEdit}
-                    onDelete={onQuantityDelete}
-                  />
+                  {recordedOnly && !fullHistory ? (
+                    <div className="rounded-2xl border bg-card p-6">
+                      {fullHistoryStatus}
+                    </div>
+                  ) : (
+                    <ValuationHistoryList
+                      rows={(recordedOnly ? fullHistory : valueHistory) ?? []}
+                      input={input}
+                      recordedOnly={recordedOnly}
+                      readOnly={!!archivedAt}
+                      nextRow={recordedOnly ? undefined : nextValueHistoryRow}
+                      hasMore={!recordedOnly && hasMoreValueHistory}
+                      isFetchingMore={isFetchingMoreValueHistory}
+                      onLoadMore={onLoadMoreValueHistory}
+                      onEdit={onQuantityEdit}
+                      onDelete={onQuantityDelete}
+                    />
+                  )}
                 </section>
               </div>
             )}
@@ -440,6 +450,8 @@ export function HoldingDetail({
 
 function ValuationHistoryList({
   rows,
+  input,
+  recordedOnly,
   readOnly,
   nextRow,
   hasMore,
@@ -449,6 +461,8 @@ function ValuationHistoryList({
   onDelete,
 }: {
   rows: ValueHistoryRow[];
+  input: ValuationInput;
+  recordedOnly: boolean;
   readOnly: boolean;
   nextRow?: ValueHistoryRow;
   hasMore: boolean;
@@ -458,6 +472,7 @@ function ValuationHistoryList({
   onDelete: (args: { timestamp: Date }) => void;
 }) {
   const { confirm, modal } = useConfirmDelete();
+  const [expandedMonth, setExpandedMonth] = useState<number>();
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -476,132 +491,158 @@ function ValuationHistoryList({
     return () => observer.disconnect();
   }, [hasMore, isFetchingMore, onLoadMore]);
 
+  const visibleRows = rows.flatMap((row, index) =>
+    !recordedOnly || isRecorded(row)
+      ? [{ row, previous: rows[index + 1] ?? nextRow }]
+      : [],
+  );
+
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border bg-card">
-        {rows.length === 0 && (
+      <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+        {visibleRows.length === 0 && (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-            No valuations yet.
+            {recordedOnly
+              ? "No recorded valuations yet."
+              : "No valuations yet."}
           </p>
         )}
-        {rows.map((row, index) => {
-          const previous = rows[index + 1] ?? nextRow;
-          const change = previous
-            ? row.valueInTarget.minus(previous.valueInTarget)
-            : undefined;
+        {visibleRows.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="hidden items-center gap-4 bg-muted/25 px-5 py-2 text-xs font-medium text-muted-foreground sm:flex"
+          >
+            <span className="flex-1">Month and source</span>
+            <span className="w-36 text-right">Value</span>
+            <span className="w-32 text-right">Change</span>
+            <span className="w-[4.5rem]" />
+          </div>
+        )}
+        {visibleRows.map(({ row, previous }) => {
+          const month = formatSnapshotMonth(row.timestamp);
+          const monthKey = row.timestamp.getTime();
+          const isExpanded = expandedMonth === monthKey;
+          const detailsId = `valuation-details-${monthKey}`;
+          const recorded = isRecorded(row);
+          const editable = !readOnly && recorded && row.quantityId;
+          const change =
+            previous && row.valueInTarget.minus(previous.valueInTarget);
           return (
-            <div
-              key={row.timestamp.toISOString()}
-              className={cn(
-                "group relative flex items-center gap-3 border-b px-4 py-2 last:border-b-0 sm:px-5",
-                index === 0 && "bg-muted/25",
-              )}
-            >
-              <HistoryDot
-                latest={index === 0}
-                accent="blue"
-                className="hidden sm:block"
-              />
-              <button
-                type="button"
-                className="min-w-0 flex-1 text-left sm:flex sm:items-center sm:gap-3"
-                disabled={
-                  readOnly || !row.quantityId || !!row.quantityIsCarried
-                }
-                onClick={() => row.quantityId && onEdit({ id: row.quantityId })}
-              >
-                <span className="block text-sm font-medium sm:w-32">
-                  {format(row.timestamp, "MMM yyyy")}
-                </span>
-                {index === 0 && (
-                  <Badge variant="secondary" className="mt-1 sm:mt-0">
-                    Latest
-                  </Badge>
-                )}
-              </button>
-              <span className="hidden min-w-32 shrink-0 items-center justify-end gap-1 sm:flex">
-                {change ? (
-                  <>
-                    <RoundedCurrency
-                      value={change}
-                      options={{ signDisplay: "always" }}
-                      className={cn(
-                        "rounded-full px-2 py-1 text-xs font-medium",
-                        change.gt(0)
-                          ? "bg-emerald-500/10 text-financial-positive"
-                          : change.lt(0)
-                            ? "bg-rose-500/10 text-financial-negative"
-                            : "bg-muted text-muted-foreground",
+            <div key={monthKey}>
+              <div className="flex items-center gap-1 px-2 sm:gap-2 sm:px-4">
+                <button
+                  type="button"
+                  className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-3 text-left hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:px-1"
+                  aria-expanded={isExpanded}
+                  aria-controls={detailsId}
+                  onClick={() =>
+                    setExpandedMonth(isExpanded ? undefined : monthKey)
+                  }
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{month}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {recorded ? (
+                        <>
+                          <span className="font-medium text-foreground">
+                            Recorded
+                          </span>
+                          {" · "}
+                          <ValuationInputAmount row={row} input={input} />
+                        </>
+                      ) : (
+                        <>
+                          {input.isStock ? (
+                            <ValuationInputAmount row={row} input={input} />
+                          ) : (
+                            "Balance"
+                          )}{" "}
+                          carried forward
+                        </>
                       )}
-                    />
-                    {previous &&
-                      (row.stockPrice ||
-                        row.fxRate ||
-                        previous.stockPrice ||
-                        previous.fxRate) && (
-                        <ValueChangePopup row={row} previousRow={previous} />
-                      )}
-                  </>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Starting value
+                    </span>
                   </span>
-                )}
-              </span>
-              <span className="shrink-0 text-right sm:min-w-36">
-                <span className="flex items-center justify-end gap-1">
-                  <RoundedCurrency
-                    value={row.valueInTarget}
-                    className="text-sm font-medium"
-                  />
-                  {(row.stockPrice || row.fxRate) && <ValuePopup row={row} />}
-                </span>
-                {change && (
-                  <RoundedCurrency
-                    value={change}
-                    options={{ signDisplay: "always" }}
+                  <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+                    <RoundedCurrency
+                      value={row.valueInTarget}
+                      className="text-sm font-semibold sm:w-36 sm:text-right"
+                    />
+                    <span className="text-right text-xs sm:w-32 sm:text-sm">
+                      {change ? (
+                        <RoundedCurrency
+                          value={change}
+                          options={{ signDisplay: "exceptZero" }}
+                          className={cn(
+                            change.gt(0) && "text-financial-positive",
+                            change.lt(0) && "text-financial-negative",
+                            change.eq(0) && "text-muted-foreground",
+                          )}
+                        />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Starting value
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <ChevronDownIcon
+                    aria-hidden="true"
                     className={cn(
-                      "block text-[11px] sm:hidden",
-                      change.gt(0)
-                        ? "text-financial-positive"
-                        : change.lt(0)
-                          ? "text-financial-negative"
-                          : "text-muted-foreground",
+                      "ml-1 size-4 shrink-0 text-muted-foreground sm:ml-0 sm:mr-1",
+                      isExpanded && "rotate-180",
                     )}
                   />
+                </button>
+                <span className="flex w-8 shrink-0 justify-center">
+                  {editable && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label={`Manage ${month} valuation`}
+                        >
+                          <MoreHorizontalIcon />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() => onEdit({ id: editable })}
+                        >
+                          Edit valuation
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() =>
+                            confirm({
+                              itemType: "value",
+                              itemName: month,
+                              onConfirm: () =>
+                                onDelete({ timestamp: row.timestamp }),
+                            })
+                          }
+                        >
+                          Delete valuation
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </span>
+              </div>
+              <div
+                id={detailsId}
+                hidden={!isExpanded}
+                className="border-t bg-muted/25 p-4 sm:px-5"
+              >
+                {isExpanded && (
+                  <ValuationBreakdown
+                    row={row}
+                    previous={previous}
+                    input={input}
+                  />
                 )}
-              </span>
-              <span className="flex size-8 shrink-0 items-center justify-center">
-                {!readOnly && row.quantityId && !row.quantityIsCarried && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="size-8">
-                        <MoreHorizontalIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => onEdit({ id: row.quantityId! })}
-                      >
-                        Edit valuation
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-red-500"
-                        onClick={() =>
-                          confirm({
-                            itemType: "value",
-                            itemName: format(row.timestamp, "d MMM yyyy"),
-                            onConfirm: () =>
-                              onDelete({ timestamp: row.timestamp }),
-                          })
-                        }
-                      >
-                        Delete valuation
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </span>
+              </div>
             </div>
           );
         })}
@@ -611,11 +652,24 @@ function ValuationHistoryList({
           ref={loadMoreRef}
           className="flex h-14 items-center justify-center"
         >
-          {isFetchingMore && (
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" /> Loading more
-            </span>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isFetchingMore}
+            onClick={onLoadMore}
+          >
+            {isFetchingMore ? (
+              <>
+                <Loader2Icon
+                  aria-hidden="true"
+                  className="size-4 animate-spin"
+                />
+                Loading more
+              </>
+            ) : (
+              "Load more"
+            )}
+          </Button>
         </div>
       )}
       {modal}

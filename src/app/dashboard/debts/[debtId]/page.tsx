@@ -3,7 +3,10 @@
 import { useParams, useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import { toast } from "sonner";
-import { HoldingDetail } from "~/components/holdingDetail/holding-detail";
+import {
+  HoldingDetail,
+  type HistoryRange,
+} from "~/components/holdingDetail/holding-detail";
 import NewQuantityDialog from "./NewQuantityDialog";
 import { useMemo, useState } from "react";
 import EditQuantityDialog from "./EditQuantityDialog";
@@ -48,6 +51,19 @@ export default function DebtDetailPage() {
     [historyPages],
   );
   const nextValueHistoryRow = historyPages?.pages.at(-1)?.nextItem;
+
+  const [historyRange, setHistoryRange] = useState<HistoryRange>("1Y");
+  const [recordedOnly, setRecordedOnly] = useState(false);
+  const allHistoryInput = { debtId: parsedDebtId!, limit: null };
+  const allHistory = api.netWorthDebt.getValueHistory.useQuery(
+    allHistoryInput,
+    {
+      enabled:
+        !!parsedDebtId &&
+        !!hasNextPage &&
+        (historyRange === "ALL" || recordedOnly),
+    },
+  );
 
   const {
     data: quantitiesData = [],
@@ -108,6 +124,7 @@ export default function DebtDetailPage() {
     void refetchQuantities();
     void refetch();
     void refetchHistory();
+    void utils.netWorthDebt.getValueHistory.invalidate(allHistoryInput);
     void utils.netWorthOverview.get.invalidate();
     void utils.monthEnd.getBalanceReviews.invalidate();
     void utils.dashboard.getSummary.invalidate();
@@ -120,6 +137,16 @@ export default function DebtDetailPage() {
       <HoldingDetail
         isCategoryStock={data?.category?.isStock}
         valueHistory={valueHistory}
+        historyRange={historyRange}
+        onHistoryRangeChange={setHistoryRange}
+        recordedOnly={recordedOnly}
+        onRecordedOnlyChange={setRecordedOnly}
+        allValueHistory={allHistory.data?.items.map((item) => ({
+          ...item,
+          timestamp: item.debtTimestamp,
+        }))}
+        allValueHistoryError={allHistory.isError}
+        onRetryAllValueHistory={() => void allHistory.refetch()}
         nextValueHistoryRow={
           nextValueHistoryRow
             ? {
@@ -134,6 +161,7 @@ export default function DebtDetailPage() {
         holdingCurrency={data?.currency}
         isPending={isPending || isPendingQuantities || isPendingHistory}
         holdingComputedValue={data?.computedValue}
+        valueAsOf={data?.valueAsOf}
         quantity={data?.latestQuantity?.quantity}
         holdingName={data?.name}
         holdingBrandId={data?.brandId}

@@ -3,7 +3,10 @@
 import { useParams, useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import { toast } from "sonner";
-import { HoldingDetail } from "~/components/holdingDetail/holding-detail";
+import {
+  HoldingDetail,
+  type HistoryRange,
+} from "~/components/holdingDetail/holding-detail";
 import NewQuantityDialog from "./NewQuantityDialog";
 import { useMemo, useState } from "react";
 import EditQuantityDialog from "./EditQuantityDialog";
@@ -48,6 +51,19 @@ export default function AssetDetailPage() {
     [historyPages],
   );
   const nextValueHistoryRow = historyPages?.pages.at(-1)?.nextItem;
+
+  const [historyRange, setHistoryRange] = useState<HistoryRange>("1Y");
+  const [recordedOnly, setRecordedOnly] = useState(false);
+  const allHistoryInput = { assetId: parsedAssetId!, limit: null };
+  const allHistory = api.netWorthAsset.getValueHistory.useQuery(
+    allHistoryInput,
+    {
+      enabled:
+        !!parsedAssetId &&
+        !!hasNextPage &&
+        (historyRange === "ALL" || recordedOnly),
+    },
+  );
 
   const {
     data: quantitiesData = [],
@@ -108,6 +124,7 @@ export default function AssetDetailPage() {
     void refetchQuantities();
     void refetch();
     void refetchHistory();
+    void utils.netWorthAsset.getValueHistory.invalidate(allHistoryInput);
     void utils.netWorthOverview.get.invalidate();
     void utils.monthEnd.getBalanceReviews.invalidate();
     void utils.dashboard.getSummary.invalidate();
@@ -121,6 +138,16 @@ export default function AssetDetailPage() {
         ticker={data?.ticker?.ticker}
         isCategoryStock={data?.category?.isStock}
         valueHistory={valueHistory}
+        historyRange={historyRange}
+        onHistoryRangeChange={setHistoryRange}
+        recordedOnly={recordedOnly}
+        onRecordedOnlyChange={setRecordedOnly}
+        allValueHistory={allHistory.data?.items.map((item) => ({
+          ...item,
+          timestamp: item.assetTimestamp,
+        }))}
+        allValueHistoryError={allHistory.isError}
+        onRetryAllValueHistory={() => void allHistory.refetch()}
         nextValueHistoryRow={
           nextValueHistoryRow
             ? {
@@ -138,6 +165,7 @@ export default function AssetDetailPage() {
         tickerExchange={data?.ticker?.exchange}
         isPending={isPending || isPendingQuantities || isPendingHistory}
         holdingComputedValue={data?.computedValue}
+        valueAsOf={data?.valueAsOf}
         quantity={data?.latestQuantity?.quantity}
         holdingName={data?.name}
         holdingBrandId={data?.brandId}

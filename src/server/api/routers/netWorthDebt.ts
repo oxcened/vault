@@ -134,7 +134,7 @@ export const netWorthDebtRouter = createTRPCRouter({
       z.object({
         debtId: z.string(),
         cursor: z.date().nullish(),
-        limit: z.number().min(1).max(100).default(25),
+        limit: z.number().min(1).max(100).nullable().default(25),
       }),
     )
     .query(async ({ input, ctx }) => {
@@ -144,16 +144,17 @@ export const netWorthDebtRouter = createTRPCRouter({
       });
       if (!holding)
         throw new TRPCError({ code: "NOT_FOUND", message: "Debt not found." });
+      const { limit } = input;
       const rows = await getDebtValueHistory({
         db: ctx.db,
         userId: ctx.session.user.id,
         debtId: input.debtId,
-        cursor: input.cursor,
-        limit: input.limit + 1,
+        cursor: limit === null ? undefined : input.cursor,
+        limit: limit === null ? undefined : limit + 1,
       });
-      const hasMore = rows.length > input.limit;
-      const nextItem = hasMore ? rows[input.limit] : undefined;
-      const items = hasMore ? rows.slice(0, input.limit) : rows;
+      const hasMore = limit !== null && rows.length > limit;
+      const nextItem = hasMore ? rows[limit] : undefined;
+      const items = hasMore ? rows.slice(0, limit) : rows;
 
       return {
         items,
@@ -192,11 +193,22 @@ export const netWorthDebtRouter = createTRPCRouter({
           ? nativeComputedValue?.times(exchangeRate.rate)
           : nativeComputedValue;
 
+        const valueAsOf = latestQuantity
+          ? new Date(
+              Math.max(
+                latestQuantity.timestamp.getTime(),
+                exchangeRate?.timestamp.getTime() ??
+                  latestQuantity.timestamp.getTime(),
+              ),
+            )
+          : undefined;
+
         return {
           ...asset,
           latestQuantity,
           nativeComputedValue,
           computedValue,
+          valueAsOf,
         };
       });
     }),
