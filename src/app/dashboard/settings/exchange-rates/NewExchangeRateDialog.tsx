@@ -1,5 +1,6 @@
 "use client";
 
+import type { ExchangeRate } from "@prisma/client";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -21,16 +22,16 @@ export default function NewExchangeRateDialog({
   defaultQuoteCurrency,
 }: {
   isOpen: boolean;
-  onSuccess: () => void;
+  onSuccess: (rate: ExchangeRate) => void;
   onOpenChange: (newOpen: boolean) => void;
   defaultBaseCurrency?: string;
   defaultQuoteCurrency?: string;
 }) {
   const { mutate, isPending } = api.exchangeRate.create.useMutation({
-    onSuccess: () => {
+    onSuccess: (rate) => {
       toast.success("Exchange rate created.");
       onOpenChange(false);
-      onSuccess();
+      onSuccess(rate);
     },
     onError: (error) => toast.error(error.message),
   });

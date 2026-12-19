@@ -203,3 +203,79 @@ test("shows recorded valuations and change details on mobile", async ({
     page.getByRole("button", { name: "View Jan 2022 valuation" }),
   ).toBeVisible();
 });
+
+test("manages exchange rate history on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/settings/exchange-rates");
+  await page.getByRole("button", { name: "Add rate" }).click();
+  const add = page.getByRole("dialog", { name: "Add exchange rate" });
+  await add.getByLabel("Base currency").fill("CHF");
+  await add.getByLabel("Quote currency").fill("EUR");
+  await add.getByLabel("Rate").fill("1.045");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(add).toBeHidden();
+
+  const pair = page.getByRole("combobox", { name: "Currency pair" });
+  await expect(pair).toHaveText("CHF → EUR");
+  const table = page.getByRole("table", { name: "Monthly rate history" });
+  await expect(table.getByText("1.045", { exact: true })).toBeVisible();
+  await expect(table.getByText("Provisional", { exact: true })).toBeVisible();
+
+  await table.getByRole("button", { name: /Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit exchange rate" });
+  await edit.getByLabel("Rate").fill("1.055");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(table.getByText("1.055", { exact: true })).toBeVisible();
+
+  await table.getByRole("button", { name: /Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const confirm = page.getByRole("alertdialog", { name: /Delete.*CHF/ });
+  await confirm.getByRole("button", { name: "Delete exchange rate" }).click();
+  await expect(pair).not.toHaveText("CHF → EUR");
+});
+
+test("loads and updates stock price history", async ({ page }) => {
+  const ticker = await db.stockTicker.create({
+    data: {
+      ticker: "MARKET-TEST",
+      exchange: "TEST",
+      name: "Market history stock",
+      prices: {
+        create: Array.from({ length: 26 }, (_, index) => ({
+          timestamp: new Date(Date.UTC(2022, index + 1, 0)),
+          price: 100 + index,
+        })),
+      },
+    },
+  });
+  await page.goto("/dashboard/settings/stock-prices");
+  const selector = page.getByRole("combobox", { name: "Stock ticker" });
+  await selector.click();
+  await page.getByRole("option", { name: /MARKET-TEST/ }).click();
+
+  const table = page.getByRole("table", { name: "Monthly price history" });
+  await expect(table.getByRole("row")).toHaveCount(26);
+  await expect(table.getByRole("row", { name: /Jan 2022/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Load older entries" }).click();
+  await expect(
+    table.getByRole("row", { name: /Jan 2022.*Closing/ }),
+  ).toBeVisible();
+
+  const row = table.getByRole("row", { name: /Jan 2022/ });
+  await row.getByRole("button", { name: "Actions for Jan 2022" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit stock price" });
+  await expect(edit.getByRole("combobox")).toBeDisabled();
+  await edit.getByLabel("Price").fill("101.235");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText("101.235", { exact: true })).toBeVisible();
+  await expect(row.getByText("Provisional", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add price" }).click();
+  const add = page.getByRole("dialog", { name: "Add stock price" });
+  await expect(add.getByRole("combobox")).toContainText(ticker.ticker);
+  await add.getByLabel("Price").fill("134.125");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(table.getByText("134.125", { exact: true })).toBeVisible();
+});

@@ -19,7 +19,7 @@ export type EditExchangeRateDialogProps = {
   exchangeRate?: ExchangeRate;
   isOpen: boolean;
   onOpenChange: (newOpen: boolean) => void;
-  onSuccess: () => void;
+  onSuccess: (rate: ExchangeRate) => void;
 };
 
 export default function EditExchangeRateDialog({
@@ -29,9 +29,9 @@ export default function EditExchangeRateDialog({
   onSuccess,
 }: EditExchangeRateDialogProps) {
   const { mutate, isPending } = api.exchangeRate.update.useMutation({
-    onSuccess: () => {
+    onSuccess: (rate) => {
       toast.success("Exchange rate updated.");
-      onSuccess();
+      onSuccess(rate);
       onOpenChange(false);
     },
     onError: (error) => toast.error(error.message),

@@ -66,7 +66,7 @@ export function StockPriceDialogForm({
               <Select
                 value={field.value}
                 onValueChange={field.onChange}
-                disabled={isFetchingStockTickers}
+                disabled={isFetchingStockTickers || !!initialData}
               >
                 <FormControl>
                   <SelectTrigger isLoading={isFetchingStockTickers}>

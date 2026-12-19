@@ -51,7 +51,7 @@ export default function EditStockPriceDialog({
           <DialogTitle>Edit stock price</DialogTitle>
         </DialogHeader>
         <StockPriceDialogForm
-          formId="edit-exchange-rate-dialog-form"
+          formId="edit-stock-price-dialog-form"
           initialData={initialData}
           onSubmit={(data) =>
             stockPrice?.id && mutate({ ...data, id: stockPrice.id })
@@ -61,7 +61,7 @@ export default function EditStockPriceDialog({
           <Button
             type="submit"
             disabled={isPending}
-            form="edit-exchange-rate-dialog-form"
+            form="edit-stock-price-dialog-form"
           >
             {isPending && <Loader2 className="animate-spin" />}
             Save

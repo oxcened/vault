@@ -1,5 +1,6 @@
 "use client";
 
+import type { StockPriceHistory } from "@prisma/client";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -20,15 +21,15 @@ export default function NewStockPriceDialog({
   defaultTickerId,
 }: {
   isOpen: boolean;
-  onSuccess: () => void;
+  onSuccess: (price: StockPriceHistory) => void;
   onOpenChange: (newOpen: boolean) => void;
   defaultTickerId?: string;
 }) {
   const { mutate, isPending } = api.stockPrice.create.useMutation({
-    onSuccess: () => {
+    onSuccess: (price) => {
       toast.success("Stock price created.");
       onOpenChange(false);
-      onSuccess();
+      onSuccess(price);
     },
     onError: (error) => toast.error(error.message),
   });

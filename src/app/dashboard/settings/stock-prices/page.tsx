@@ -1,301 +1,135 @@
 "use client";
 
-import { SettingsPageShell } from "../settings-page-shell";
+import { useState } from "react";
+import type { StockPriceHistory } from "@prisma/client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api } from "~/trpc/react";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { Button } from "~/components/ui/button";
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  Database,
-  Loader2,
-  Plus,
-  Settings2,
-  type LucideIcon,
-} from "lucide-react";
+import { api } from "~/trpc/react";
+import { MarketHistory } from "../market-history";
+import EditStockPriceDialog from "./EditStockPriceDialog";
 import NewStockPriceDialog from "./NewStockPriceDialog";
-import { TableSkeleton } from "~/components/table-skeleton";
-import { getCoreRowModel } from "@tanstack/react-table";
-import { stockPricesColumns } from "./config";
-import { DataTable } from "~/components/ui/data-table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { useTable } from "~/hooks/useTable";
-import { Number } from "~/components/ui/number";
-import { formatDate } from "~/utils/date";
 
 export default function StockPricesPage() {
-  const [tickerId, setTickerId] = useState<string>();
-
-  const {
-    data: pricePages,
-    refetch,
-    isPending,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = api.stockPrice.getAll.useInfiniteQuery(
-    {
-      tickerId: tickerId ?? "",
-      limit: 25,
-    },
-    {
-      enabled: !!tickerId,
-      getNextPageParam: (lastPage) => lastPage.nextCursor,
-    },
-  );
-  const data = useMemo(
-    () => pricePages?.pages.flatMap((page) => page.items) ?? [],
-    [pricePages],
-  );
-  const totalCount = pricePages?.pages[0]?.totalCount ?? 0;
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const target = loadMoreRef.current;
-    if (!target || !hasNextPage) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
-
-  const table = useTable({
-    data,
-    columns: stockPricesColumns,
-    getCoreRowModel: getCoreRowModel(),
-    meta: {
-      id: "stockPrices",
-    },
-  });
-
+  const [selectedTickerId, setSelectedTickerId] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingPrice, setEditingPrice] = useState<StockPriceHistory>();
+  const { confirm, modal } = useConfirmDelete();
   const utils = api.useUtils();
 
-  const [isNewDialogOpen, setNewDialogOpen] = useState(false);
+  const tickerQuery = api.stockTicker.getAll.useQuery();
+  const tickers = tickerQuery.data ?? [];
+  const selectedTicker =
+    tickers.find((ticker) => ticker.id === selectedTickerId) ?? tickers[0];
+  const priceQuery = api.stockPrice.getAll.useInfiniteQuery(
+    { tickerId: selectedTicker?.id ?? "", limit: 25 },
+    { enabled: !!selectedTicker, getNextPageParam: (page) => page.nextCursor },
+  );
 
-  function handleStockCreatedOrEdited() {
-    void refetch();
+  function refreshPrices() {
+    void utils.stockPrice.getAll.invalidate();
     void utils.stockTicker.getAll.invalidate();
     void utils.netWorthOverview.get.invalidate();
     void utils.netWorthAsset.getAll.invalidate();
     void utils.netWorthAsset.getDetailById.invalidate();
+    void utils.netWorthAsset.getValueHistory.invalidate();
     void utils.dashboard.getSummary.invalidate();
   }
 
-  const { data: stockTickers = [], isPending: isFetchingStockTickers } =
-    api.stockTicker.getAll.useQuery();
-
-  useEffect(() => {
-    setTickerId((state) => {
-      if (state || !stockTickers[0]) return state;
-      return stockTickers[0].id;
-    });
-  }, [stockTickers]);
-
-  const selectedTicker = stockTickers.find((ticker) => ticker.id === tickerId);
-  const latestPrice = data[0];
-  const previousPrice = data[1];
-  const priceChange =
-    latestPrice && previousPrice
-      ? latestPrice.price.minus(previousPrice.price)
-      : undefined;
+  const { mutate: deletePrice } = api.stockPrice.delete.useMutation({
+    onSuccess: () => {
+      refreshPrices();
+      toast.success("Stock price deleted.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   return (
     <>
-      <SettingsPageShell showBackLink>
-        <h1 className="text-xl font-semibold tracking-tight">Stock prices</h1>
-
-        {stockTickers.length === 0 && !isFetchingStockTickers ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
-            <span className="mb-4 flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-              <Database className="size-5" />
-            </span>
-            <h2 className="font-medium">Add a stock ticker first</h2>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Prices are attached to the securities configured in Vault.
-            </p>
-            <Button asChild className="mt-5">
-              <Link href="/dashboard/settings/stock-tickers">
-                <Settings2 /> Manage stock tickers
-              </Link>
+      <MarketHistory
+        title="Stock prices"
+        action={
+          selectedTicker && (
+            <Button onClick={() => setIsAdding(true)}>
+              <Plus /> Add price
             </Button>
-          </div>
-        ) : (
-          <>
-            <section className="min-w-0">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <label className="mb-2 block text-sm font-medium">
-                    Security
-                  </label>
-                  <Select
-                    value={tickerId}
-                    disabled={isFetchingStockTickers}
-                    onValueChange={setTickerId}
-                  >
-                    <SelectTrigger
-                      isLoading={isFetchingStockTickers}
-                      className="h-11 w-full bg-background/70 sm:max-w-md"
-                    >
-                      <SelectValue placeholder="Select a stock ticker" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {stockTickers.map((ticker) => (
-                        <SelectItem key={ticker.id} value={ticker.id}>
-                          {ticker.ticker} – {ticker.name} ({ticker.exchange})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button
-                  className="h-11 sm:px-5"
-                  disabled={!tickerId}
-                  onClick={() => setNewDialogOpen(true)}
-                >
-                  <Plus /> Add monthly price
-                </Button>
-              </div>
-
-              {selectedTicker && (
-                <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-5 sm:grid-cols-3">
-                  <SummaryItem
-                    icon={ChartNoAxesCombined}
-                    label="Latest price"
-                    className="col-span-2 min-w-0 sm:col-span-1"
-                    value={
-                      latestPrice ? (
-                        <Number
-                          value={latestPrice.price}
-                          options={{ maximumFractionDigits: 4 }}
-                        />
-                      ) : (
-                        "No data"
-                      )
-                    }
-                    detail={
-                      priceChange ? (
-                        <Number
-                          value={priceChange}
-                          options={{
-                            signDisplay: "always",
-                            maximumFractionDigits: 4,
-                          }}
-                          className={
-                            priceChange.gte(0)
-                              ? "text-financial-positive"
-                              : "text-financial-negative"
-                          }
-                        />
-                      ) : undefined
-                    }
-                  />
-                  <SummaryItem
-                    icon={CalendarDays}
-                    label="Last updated"
-                    value={
-                      latestPrice
-                        ? formatDate({
-                            date: latestPrice.timestamp,
-                            options: {
-                              month: "long",
-                              year: "numeric",
-                              timeZone: "UTC",
-                            },
-                          })
-                        : "—"
-                    }
-                  />
-                  <SummaryItem
-                    icon={Database}
-                    label="History"
-                    value={`${totalCount} ${totalCount === 1 ? "entry" : "entries"}`}
-                    className="col-span-2 sm:col-span-1"
-                  />
-                </div>
-              )}
-            </section>
-
-            <section>
-              <div className="mb-3 flex items-end justify-between gap-3 px-1">
-                <div>
-                  <h2 className="font-semibold">Price history</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {selectedTicker
-                      ? `${selectedTicker.ticker} · ${selectedTicker.exchange}`
-                      : "Select a security to view its history"}
-                  </p>
-                </div>
-              </div>
-              {isPending ? (
-                <TableSkeleton />
-              ) : (
-                <>
-                  <DataTable table={table} className="rounded-xl" />
-                  <div
-                    ref={loadMoreRef}
-                    className="flex h-14 items-center justify-center"
-                  >
-                    {isFetchingNextPage && (
-                      <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" /> Loading more
-                      </span>
-                    )}
-                  </div>
-                </>
-              )}
-            </section>
-          </>
-        )}
-      </SettingsPageShell>
-
-      <NewStockPriceDialog
-        key={`new-stock-price-dialog-${isNewDialogOpen}`}
-        isOpen={isNewDialogOpen}
-        onOpenChange={() => setNewDialogOpen(false)}
-        onSuccess={handleStockCreatedOrEdited}
-        defaultTickerId={tickerId}
+          )
+        }
+        selection={{
+          label: "Stock ticker",
+          value: selectedTicker?.id ?? "",
+          options: tickers.map((ticker) => ({
+            value: ticker.id,
+            label: `${ticker.ticker} · ${ticker.name} (${ticker.exchange})`,
+          })),
+          onChange: setSelectedTickerId,
+        }}
+        history={{
+          label: "Price",
+          rows: priceQuery.data?.pages.flatMap((page) => page.items) ?? [],
+          getValue: (entry) => entry.price,
+          isLoading:
+            tickerQuery.isPending || (!!selectedTicker && priceQuery.isPending),
+          loadOlder: priceQuery.hasNextPage
+            ? () => void priceQuery.fetchNextPage()
+            : undefined,
+          isLoadingOlder: priceQuery.isFetchingNextPage,
+          hasOlderError: priceQuery.isFetchNextPageError,
+        }}
+        emptyState={
+          selectedTicker ? (
+            <p>No prices for this ticker yet.</p>
+          ) : (
+            <>
+              <p>Add a stock ticker to start recording prices.</p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/dashboard/settings/stock-tickers">
+                  Manage stock tickers
+                </Link>
+              </Button>
+            </>
+          )
+        }
+        onRetry={
+          tickerQuery.isError && !tickerQuery.data
+            ? () => void tickerQuery.refetch()
+            : priceQuery.isError && !priceQuery.data
+              ? () => void priceQuery.refetch()
+              : undefined
+        }
+        onEdit={setEditingPrice}
+        onDelete={(entry, month) =>
+          confirm({
+            itemType: "stock price",
+            itemName: `${entry.ticker.ticker}, ${month}`,
+            onConfirm: () => deletePrice({ id: entry.id }),
+          })
+        }
       />
+      {isAdding && (
+        <NewStockPriceDialog
+          isOpen
+          onOpenChange={setIsAdding}
+          onSuccess={(price) => {
+            setSelectedTickerId(price.tickerId);
+            refreshPrices();
+          }}
+          defaultTickerId={selectedTicker?.id}
+        />
+      )}
+      {editingPrice && (
+        <EditStockPriceDialog
+          isOpen
+          stockPrice={editingPrice}
+          onOpenChange={(open) => {
+            if (!open) setEditingPrice(undefined);
+          }}
+          onSuccess={refreshPrices}
+        />
+      )}
+      {modal}
     </>
-  );
-}
-
-function SummaryItem({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  className,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-  detail?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`min-w-0 ${className ?? ""}`}>
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="size-3.5" />
-        {label}
-      </div>
-      <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-lg font-semibold tabular-nums">
-        {value}
-        {detail && <span className="text-xs font-medium">{detail}</span>}
-      </div>
-    </div>
   );
 }
