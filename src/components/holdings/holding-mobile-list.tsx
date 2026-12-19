@@ -126,7 +126,11 @@ export function HoldingMobileList<T extends Holding>({
                         Updated{" "}
                         {formatDate({
                           date: holding.timestamp,
-                          options: { month: "short", day: "numeric" },
+                          options: {
+                            month: "short",
+                            year: "numeric",
+                            timeZone: "UTC",
+                          },
                         })}
                       </span>
                     )}
@@ -150,7 +154,11 @@ export function HoldingMobileList<T extends Holding>({
                       Updated{" "}
                       {formatDate({
                         date: holding.timestamp,
-                        options: { month: "short", day: "numeric" },
+                        options: {
+                          month: "short",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        },
                       })}
                     </span>
                   )}
