@@ -201,9 +201,6 @@ test("shows recorded valuations and change details on mobile", async ({
   await expect(
     page.getByRole("button", { name: "View Jan 2024 valuation" }),
   ).toHaveCount(0);
-  await expect(
-    page.getByText("Months without a snapshot use the last known value."),
-  ).toBeVisible();
   const curve = page.locator(".recharts-area-curve");
   await expect(curve).toHaveAttribute("d", /^M[^M]+$/);
   const coordinates =

@@ -90,7 +90,6 @@ export function ValuationChart({
     })
     .toReversed();
   const selected = chartData?.find((point) => point.month === selectedMonth);
-  const hasGaps = chartData?.some((point) => !point.row);
 
   return (
     <div className="mt-5 border-t pt-4 sm:mt-6">
@@ -220,11 +219,6 @@ export function ValuationChart({
         <div className="flex h-44 items-center justify-center sm:h-60">
           {loading}
         </div>
-      )}
-      {hasGaps && (
-        <p className="mt-1 text-xs text-muted-foreground">
-          Months without a snapshot use the last known value.
-        </p>
       )}
       {selected?.row && (
         <section
