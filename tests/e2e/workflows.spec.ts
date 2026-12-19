@@ -88,6 +88,75 @@ test("persists FIRE scenario inputs after refresh", async ({ page }) => {
   await expect(page.getByLabel("Invested capital")).toHaveValue("50,000.00");
 });
 
+test("keeps the asset list visible while returning to the tab refreshes it", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.netWorthCategory.create({
+    data: { name: "Browser tab refresh category", type: "ASSET" },
+  });
+  const now = new Date();
+  const timestamp = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  );
+  const asset = await db.netWorthAsset.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      name: "Browser tab refresh asset",
+      currency: "EUR",
+      quantities: { create: { timestamp, quantity: 100 } },
+    },
+  });
+
+  await page.goto("/dashboard/assets");
+  const row = page.getByRole("button", { name: /Browser tab refresh asset/ });
+  const summary = page.getByRole("region", { name: "Assets" });
+  await expect(row).toBeVisible();
+  await expect(summary.getByText(/vs last month/)).toBeVisible();
+
+  await db.netWorthAssetQuantity.update({
+    where: {
+      netWorthAssetId_timestamp: { netWorthAssetId: asset.id, timestamp },
+    },
+    data: { quantity: 200 },
+  });
+
+  let releaseRefresh!: () => void;
+  const refreshGate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+  const assetQuery = /\/api\/trpc\/[^?]*netWorthAsset\.getAll/;
+  await page.route(assetQuery, async (route) => {
+    await refreshGate;
+    await route.continue();
+  });
+
+  try {
+    await page.clock.setFixedTime(new Date(Date.now() + 60_000));
+    const request = page.waitForRequest(assetQuery);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("visibilitychange")),
+    );
+    await request;
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(row).toBeVisible();
+    await expect(
+      page.getByRole("status", { name: "Loading holdings" }),
+    ).toHaveCount(0);
+  } finally {
+    releaseRefresh();
+  }
+  await expect(summary.getByText("€200", { exact: true })).toBeVisible();
+});
+
 test("shows the holding chart only after a second snapshot", async ({
   page,
 }) => {

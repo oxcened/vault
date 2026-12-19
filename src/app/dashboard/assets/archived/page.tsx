@@ -11,7 +11,7 @@ import EditAssetDialog from "../EditAssetDialog";
 
 export default function ArchivedAssetsPage() {
   const [date] = useState(() => new Date());
-  const { data = [], isFetching } = api.netWorthAsset.getAll.useQuery(
+  const { data = [], isPending } = api.netWorthAsset.getAll.useQuery(
     { date },
     { refetchOnMount: "always" },
   );
@@ -53,7 +53,7 @@ export default function ArchivedAssetsPage() {
     <>
       <NetWorthHoldings
         holdings={holdings}
-        isFetching={isFetching}
+        isPending={isPending}
         holdingLabel="Asset"
         holdingLabelPlural="Assets"
         type="asset"

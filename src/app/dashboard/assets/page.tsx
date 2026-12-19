@@ -15,7 +15,7 @@ import EditAssetDialog from "./EditAssetDialog";
 export default function AssetsPage() {
   const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
   const previousMonth = toPreviousMonthTimestamp(date);
-  const { data = [], isFetching } = api.netWorthAsset.getAll.useQuery(
+  const { data = [], isPending } = api.netWorthAsset.getAll.useQuery(
     { date },
     { refetchOnMount: "always" },
   );
@@ -92,7 +92,7 @@ export default function AssetsPage() {
     <>
       <NetWorthHoldings
         holdings={mappedData}
-        isFetching={isFetching}
+        isPending={isPending}
         holdingLabel="Asset"
         holdingLabelPlural="Assets"
         type="asset"

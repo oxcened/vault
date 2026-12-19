@@ -52,7 +52,7 @@ export default function ArchivedDebtsPage() {
     <>
       <NetWorthHoldings
         holdings={holdings}
-        isFetching={isPending}
+        isPending={isPending}
         holdingLabel="Debt"
         holdingLabelPlural="Debts"
         type="debt"

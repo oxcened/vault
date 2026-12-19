@@ -52,7 +52,7 @@ export type Holding = {
 
 export type NetWorthHoldingsProps<T> = {
   holdings: T[];
-  isFetching: boolean;
+  isPending: boolean;
   holdingLabel: string;
   holdingLabelPlural: string;
   type: "asset" | "debt";
@@ -70,7 +70,7 @@ export type NetWorthHoldingsProps<T> = {
 
 export default function NetWorthHoldings<T extends Holding>({
   holdings,
-  isFetching,
+  isPending,
   holdingLabel,
   holdingLabelPlural,
   type,
@@ -156,7 +156,7 @@ export default function NetWorthHoldings<T extends Holding>({
                 )}
               </div>
               {!archivedOnly &&
-                (isFetching ? (
+                (isPending ? (
                   <Skeleton className="mt-2 h-10 w-40 sm:h-12" />
                 ) : (
                   <p className="mt-2 break-words text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
@@ -164,7 +164,7 @@ export default function NetWorthHoldings<T extends Holding>({
                   </p>
                 ))}
               {!archivedOnly &&
-                !isFetching &&
+                !isPending &&
                 change &&
                 date &&
                 previousMonth && (
@@ -203,7 +203,7 @@ export default function NetWorthHoldings<T extends Holding>({
                 )}
             </section>
 
-            {isFetching || isLoadingCategories ? (
+            {isPending || isLoadingCategories ? (
               <Skeleton
                 className="h-52 rounded-2xl"
                 role="status"

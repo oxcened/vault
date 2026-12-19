@@ -94,7 +94,7 @@ export default function DebtsPage() {
     <>
       <NetWorthHoldings
         holdings={mappedData}
-        isFetching={isPending}
+        isPending={isPending}
         holdingLabel="Debt"
         holdingLabelPlural="Debts"
         type="debt"
