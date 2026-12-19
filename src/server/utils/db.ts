@@ -1,5 +1,6 @@
 import { type Prisma, type PrismaClient } from "@prisma/client";
 import { APP_CURRENCY } from "~/constants";
+import { toNextMonthTimestamp } from "~/utils/date";
 
 export async function recomputeDerivedDataForDependency({
   db,
@@ -53,10 +54,12 @@ export async function getAssetValuesForUserMonth({
   db,
   userId,
   startDate,
+  snapshot = false,
 }: {
   db: Pick<PrismaClient, "$queryRaw">;
   userId: string;
   startDate: Date;
+  snapshot?: boolean;
 }): Promise<
   {
     quantityId: string;
@@ -80,10 +83,16 @@ export async function getAssetValuesForUserMonth({
     isLiquid: boolean;
   }[]
 > {
+  const cutoff = snapshot ? toNextMonthTimestamp(startDate) : null;
   return db.$queryRaw`
     SELECT balance.*, holding."brandId"
     FROM get_asset_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR) AS balance
     LEFT JOIN "NetWorthAsset" AS holding ON holding."id" = balance."assetId"
+    WHERE ${cutoff}::TIMESTAMP IS NULL
+      OR (
+        (holding."createdAt" < ${cutoff}::TIMESTAMP OR balance."quantityId" IS NOT NULL)
+        AND (holding."archivedAt" IS NULL OR holding."archivedAt" >= ${cutoff}::TIMESTAMP)
+      )
   `;
 }
 
@@ -91,10 +100,12 @@ export async function getDebtValuesForUserMonth({
   db,
   userId,
   startDate,
+  snapshot = false,
 }: {
   db: Pick<PrismaClient, "$queryRaw">;
   userId: string;
   startDate: Date;
+  snapshot?: boolean;
 }): Promise<
   {
     quantityId: string;
@@ -113,10 +124,16 @@ export async function getDebtValuesForUserMonth({
     debtArchivedAt: Date | null;
   }[]
 > {
+  const cutoff = snapshot ? toNextMonthTimestamp(startDate) : null;
   return db.$queryRaw`
     SELECT balance.*, holding."brandId"
     FROM get_debt_values_for_user_month(${userId}::TEXT, ${startDate}::TIMESTAMP, ${APP_CURRENCY}::VARCHAR) AS balance
     LEFT JOIN "NetWorthDebt" AS holding ON holding."id" = balance."debtId"
+    WHERE ${cutoff}::TIMESTAMP IS NULL
+      OR (
+        (holding."createdAt" < ${cutoff}::TIMESTAMP OR balance."quantityId" IS NOT NULL)
+        AND (holding."archivedAt" IS NULL OR holding."archivedAt" >= ${cutoff}::TIMESTAMP)
+      )
   `;
 }
 

@@ -184,6 +184,103 @@ describe("database-backed financial calculations", () => {
   });
 });
 
+describe("holdings snapshots", () => {
+  it("uses the selected month's balances and holding membership for assets and debts", async () => {
+    const user = await db.user.create({
+      data: { email: "holdings-snapshot@example.invalid" },
+    });
+    const april = new Date("2024-04-01T00:00:00Z");
+    const fixtures = [
+      {
+        name: "Archived at the next month boundary",
+        createdAt: new Date("2024-02-01T00:00:00Z"),
+        archivedAt: april,
+        quantities: [
+          { timestamp: new Date("2024-02-01T00:00:00Z"), quantity: 75 },
+          { timestamp: april, quantity: 0 },
+        ],
+      },
+      {
+        name: "Archived during the selected month",
+        createdAt: new Date("2024-02-01T00:00:00Z"),
+        archivedAt: timestamp,
+        quantities: [{ timestamp: month, quantity: 0 }],
+      },
+      {
+        name: "Created after the selected month",
+        createdAt: april,
+        quantities: [{ timestamp: april, quantity: 200 }],
+      },
+      {
+        name: "Backdated holding with a zero balance",
+        createdAt: april,
+        quantities: [{ timestamp: month, quantity: 0 }],
+      },
+      {
+        name: "Created at the end of the selected month",
+        createdAt: new Date("2024-03-31T23:59:59.999Z"),
+        quantities: [{ timestamp: month, quantity: 25 }],
+      },
+    ];
+
+    for (const { quantities, ...fixture } of fixtures) {
+      const data = {
+        ...fixture,
+        createdById: user.id,
+        categoryId: holdingCategory,
+        currency: "EUR",
+        quantities: { create: quantities },
+      };
+      await db.netWorthAsset.create({ data });
+      await db.netWorthDebt.create({ data });
+    }
+
+    const assets = caller(netWorthAssetRouter, user.id);
+    const debts = caller(netWorthDebtRouter, user.id);
+    const [
+      marchAssets,
+      marchDebts,
+      aprilAssets,
+      aprilDebts,
+      allAssets,
+      allDebts,
+    ] = await Promise.all([
+      assets.getAll({ date: month, snapshot: true }),
+      debts.getAll({ date: month, snapshot: true }),
+      assets.getAll({ date: april, snapshot: true }),
+      debts.getAll({ date: april, snapshot: true }),
+      assets.getAll({ date: april }),
+      debts.getAll({ date: april }),
+    ]);
+    const expectedMarch = {
+      "Archived at the next month boundary": 75,
+      "Backdated holding with a zero balance": 0,
+      "Created at the end of the selected month": 25,
+    };
+    expect(
+      Object.fromEntries(
+        marchAssets.map((row) => [row.assetName, row.valueInTarget.toNumber()]),
+      ),
+    ).toEqual(expectedMarch);
+    expect(
+      Object.fromEntries(
+        marchDebts.map((row) => [row.debtName, row.valueInTarget.toNumber()]),
+      ),
+    ).toEqual(expectedMarch);
+    const expectedApril = [
+      "Backdated holding with a zero balance",
+      "Created after the selected month",
+      "Created at the end of the selected month",
+    ].sort();
+    expect(aprilAssets.map((row) => row.assetName).sort()).toEqual(
+      expectedApril,
+    );
+    expect(aprilDebts.map((row) => row.debtName).sort()).toEqual(expectedApril);
+    expect(allAssets.filter((row) => row.assetArchivedAt)).toHaveLength(2);
+    expect(allDebts.filter((row) => row.debtArchivedAt)).toHaveLength(2);
+  });
+});
+
 describe("user isolation", () => {
   it("prevents reading or changing another user's transactions, holdings, reserves and schedules", async () => {
     const transaction = await db.transaction.create({

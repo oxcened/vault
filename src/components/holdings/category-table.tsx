@@ -16,6 +16,7 @@ export function CategoryTable<T extends Holding>({
   onArchiveHolding,
   getHoldingDetailUrl,
   type,
+  readOnly,
 }: {
   holdings: T[];
   category: NetWorthCategory;
@@ -25,6 +26,7 @@ export function CategoryTable<T extends Holding>({
   onArchiveHolding: (holding: T) => void;
   getHoldingDetailUrl: (holding: T) => string;
   type: "asset" | "debt";
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [isOpen, setOpen] = useState(true);
@@ -60,6 +62,7 @@ export function CategoryTable<T extends Holding>({
           holdings={sortedHoldings}
           type={type}
           embedded
+          readOnly={readOnly}
           isStock={category.isStock}
           onHoldingClick={(holding) =>
             router.push(getHoldingDetailUrl(holding))

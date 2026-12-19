@@ -66,6 +66,7 @@ export type NetWorthHoldingsProps<T> = {
   onArchiveHolding: (holding: T) => void;
   getHoldingDetailUrl: (holding: T) => string;
   archivedOnly?: boolean;
+  isHistorical?: boolean;
 };
 
 export default function NetWorthHoldings<T extends Holding>({
@@ -84,10 +85,13 @@ export default function NetWorthHoldings<T extends Holding>({
   onArchiveHolding,
   getHoldingDetailUrl,
   archivedOnly = false,
+  isHistorical = false,
 }: NetWorthHoldingsProps<T>) {
   const [holdingToArchive, setHoldingToArchive] = useState<T>();
   const router = useRouter();
-  const activeHoldings = holdings.filter((holding) => !holding.archivedAt);
+  const activeHoldings = isHistorical
+    ? holdings
+    : holdings.filter((holding) => !holding.archivedAt);
   const archivedHoldings = holdings
     .filter((holding) => holding.archivedAt)
     .sort(
@@ -130,7 +134,7 @@ export default function NetWorthHoldings<T extends Holding>({
                   <ArrowLeft /> Back to active
                 </Link>
               </Button>
-            ) : onNewHolding ? (
+            ) : !isHistorical && onNewHolding ? (
               <Button size="sm" className="ml-auto" onClick={onNewHolding}>
                 <Plus /> Add {holdingLabel.toLocaleLowerCase()}
               </Button>
@@ -198,7 +202,9 @@ export default function NetWorthHoldings<T extends Holding>({
                       )}
                     </span>
                     {type === "debt" ? " owed vs " : " vs "}
-                    {formatComparisonMonth(previousMonth, date)}
+                    {formatComparisonMonth(previousMonth, date, {
+                      relative: !isHistorical,
+                    })}
                   </p>
                 )}
             </section>
@@ -240,28 +246,33 @@ export default function NetWorthHoldings<T extends Holding>({
                           onEditHolding={onEditHolding}
                           getHoldingDetailUrl={getHoldingDetailUrl}
                           type={type}
+                          readOnly={isHistorical}
                         />
                       );
                     })}
 
                 {!archivedOnly && activeHoldings.length === 0 && (
                   <div className="rounded-2xl border bg-card px-6 py-8 text-center text-sm text-muted-foreground">
-                    No active {holdingLabelPlural.toLocaleLowerCase()}.
+                    {isHistorical
+                      ? `No ${holdingLabelPlural.toLocaleLowerCase()} for this month.`
+                      : `No active ${holdingLabelPlural.toLocaleLowerCase()}.`}
                   </div>
                 )}
 
-                {!archivedOnly && archivedHoldings.length > 0 && (
-                  <div className="flex justify-end">
-                    <Button asChild variant="ghost" size="sm">
-                      <Link
-                        href={`/dashboard/${type === "asset" ? "assets" : "debts"}/archived`}
-                        className="text-muted-foreground"
-                      >
-                        <Archive /> Archived ({archivedHoldings.length})
-                      </Link>
-                    </Button>
-                  </div>
-                )}
+                {!archivedOnly &&
+                  !isHistorical &&
+                  archivedHoldings.length > 0 && (
+                    <div className="flex justify-end">
+                      <Button asChild variant="ghost" size="sm">
+                        <Link
+                          href={`/dashboard/${type === "asset" ? "assets" : "debts"}/archived`}
+                          className="text-muted-foreground"
+                        >
+                          <Archive /> Archived ({archivedHoldings.length})
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
 
                 {archivedOnly && (
                   <section>

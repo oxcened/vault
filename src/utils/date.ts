@@ -35,8 +35,15 @@ export function toPreviousMonthTimestamp(date: Date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1));
 }
 
-export function formatComparisonMonth(previous: Date, current: Date) {
-  if (+toMonthTimestamp(previous) === +toPreviousMonthTimestamp(current)) {
+export function formatComparisonMonth(
+  previous: Date,
+  current: Date,
+  { relative = true } = {},
+) {
+  if (
+    relative &&
+    +toMonthTimestamp(previous) === +toPreviousMonthTimestamp(current)
+  ) {
     return "last month";
   }
 

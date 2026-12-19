@@ -120,12 +120,14 @@ export const netWorthDebtRouter = createTRPCRouter({
     .input(
       yup.object({
         date: yup.date().required(),
+        snapshot: yup.boolean().optional(),
       }),
     )
     .query(async ({ input, ctx }) => {
       return getDebtValuesForUserMonth({
         db: ctx.db,
         startDate: input.date,
+        snapshot: input.snapshot,
         userId: ctx.session.user.id,
       });
     }),

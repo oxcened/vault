@@ -145,6 +145,7 @@ export const netWorthAssetRouter = createTRPCRouter({
     .input(
       yup.object({
         date: yup.date().required(),
+        snapshot: yup.boolean().optional(),
       }),
     )
     .query(async ({ input, ctx }) => {
@@ -152,6 +153,7 @@ export const netWorthAssetRouter = createTRPCRouter({
         getAssetValuesForUserMonth({
           db: ctx.db,
           startDate: input.date,
+          snapshot: input.snapshot,
           userId: ctx.session.user.id,
         }),
         ctx.db.netWorthAsset.findMany({

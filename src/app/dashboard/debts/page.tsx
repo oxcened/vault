@@ -14,17 +14,21 @@ import { useRouter } from "next/navigation";
 
 export default function DebtsPage() {
   const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
+  const isHistorical = date < toMonthTimestamp(new Date());
   const previousMonth = toPreviousMonthTimestamp(date);
   const { data = [], isPending } = api.netWorthDebt.getAll.useQuery({
     date,
+    snapshot: isHistorical,
   });
 
   const { data: previousHoldings } = api.netWorthDebt.getAll.useQuery({
     date: previousMonth,
+    snapshot: true,
   });
-  const previousTotal = previousHoldings
-    ?.filter((row) => !row.debtArchivedAt)
-    .reduce((total, row) => total.plus(row.valueInTarget), DECIMAL_ZERO);
+  const previousTotal = previousHoldings?.reduce(
+    (total, row) => total.plus(row.valueInTarget),
+    DECIMAL_ZERO,
+  );
 
   const { mutate: deleteDebt } = api.netWorthDebt.delete.useMutation({
     onSuccess: () => {
@@ -99,6 +103,7 @@ export default function DebtsPage() {
         holdingLabelPlural="Debts"
         type="debt"
         date={date}
+        isHistorical={isHistorical}
         onDateChange={setDate}
         previousMonth={previousMonth}
         previousTotal={previousTotal}

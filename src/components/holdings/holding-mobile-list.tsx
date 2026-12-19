@@ -30,6 +30,7 @@ type HoldingListProps<T extends Holding> = {
   onArchiveHolding: (holding: T) => void;
   archivedView?: boolean;
   embedded?: boolean;
+  readOnly?: boolean;
 };
 
 export function HoldingMobileList<T extends Holding>({
@@ -42,6 +43,7 @@ export function HoldingMobileList<T extends Holding>({
   onArchiveHolding,
   archivedView = false,
   embedded = false,
+  readOnly = false,
 }: HoldingListProps<T>) {
   return (
     <div
@@ -74,7 +76,7 @@ export function HoldingMobileList<T extends Holding>({
                   <span className="truncate text-sm font-medium">
                     {holding.name}
                   </span>
-                  {holding.archivedAt && (
+                  {!readOnly && holding.archivedAt && (
                     <ArchiveIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   )}
                 </span>
@@ -119,6 +121,7 @@ export function HoldingMobileList<T extends Holding>({
                     </>
                   )}
                   {!archivedView &&
+                    !readOnly &&
                     !isStock &&
                     holding.timestamp &&
                     !(type === "asset" && holding.isLiquid) && (
@@ -148,7 +151,8 @@ export function HoldingMobileList<T extends Holding>({
                   value={holding.valueInTarget}
                   className="block text-sm"
                 />
-                {holding.timestamp &&
+                {!readOnly &&
+                  holding.timestamp &&
                   (isStock === true || holding.isLiquid === true) && (
                     <span className="mt-0.5 hidden text-xs text-muted-foreground md:block">
                       Updated{" "}
@@ -165,54 +169,58 @@ export function HoldingMobileList<T extends Holding>({
               </button>
             )}
 
-            <div className="flex shrink-0">
-              {archivedView && (
-                <Button
-                  size="sm"
-                  className="h-8 rounded-r-none px-3"
-                  onClick={() => onArchiveHolding(holding)}
-                >
-                  <RotateCcw /> Restore
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+            {!readOnly && (
+              <div className="flex shrink-0">
+                {archivedView && (
                   <Button
-                    variant={archivedView ? "default" : "ghost"}
-                    size="icon"
-                    className={
-                      archivedView
-                        ? "size-8 rounded-l-none border-l border-primary-foreground/20"
-                        : "size-8"
-                    }
+                    size="sm"
+                    className="h-8 rounded-r-none px-3"
+                    onClick={() => onArchiveHolding(holding)}
                   >
-                    {archivedView ? <ChevronDown /> : <MoreHorizontalIcon />}
-                    <span className="sr-only">Holding actions</span>
+                    <RotateCcw /> Restore
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onEditHolding(holding)}>
-                    <Pencil /> Edit
-                  </DropdownMenuItem>
-                  {!archivedView && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => onArchiveHolding(holding)}
-                      >
-                        {hasBalance ? "Change to zero and archive" : "Archive"}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => onDeleteHolding(holding)}
-                  >
-                    <Trash2 /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant={archivedView ? "default" : "ghost"}
+                      size="icon"
+                      className={
+                        archivedView
+                          ? "size-8 rounded-l-none border-l border-primary-foreground/20"
+                          : "size-8"
+                      }
+                    >
+                      {archivedView ? <ChevronDown /> : <MoreHorizontalIcon />}
+                      <span className="sr-only">Holding actions</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onEditHolding(holding)}>
+                      <Pencil /> Edit
+                    </DropdownMenuItem>
+                    {!archivedView && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onArchiveHolding(holding)}
+                        >
+                          {hasBalance
+                            ? "Change to zero and archive"
+                            : "Archive"}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => onDeleteHolding(holding)}
+                    >
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
           </div>
         );
       })}

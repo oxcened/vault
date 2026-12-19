@@ -14,18 +14,21 @@ import EditAssetDialog from "./EditAssetDialog";
 
 export default function AssetsPage() {
   const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
+  const isHistorical = date < toMonthTimestamp(new Date());
   const previousMonth = toPreviousMonthTimestamp(date);
   const { data = [], isPending } = api.netWorthAsset.getAll.useQuery(
-    { date },
+    { date, snapshot: isHistorical },
     { refetchOnMount: "always" },
   );
 
   const { data: previousHoldings } = api.netWorthAsset.getAll.useQuery({
     date: previousMonth,
+    snapshot: true,
   });
-  const previousTotal = previousHoldings
-    ?.filter((row) => !row.assetArchivedAt)
-    .reduce((total, row) => total.plus(row.valueInTarget), DECIMAL_ZERO);
+  const previousTotal = previousHoldings?.reduce(
+    (total, row) => total.plus(row.valueInTarget),
+    DECIMAL_ZERO,
+  );
 
   const { mutate: deleteAsset } = api.netWorthAsset.delete.useMutation({
     onSuccess: () => {
@@ -97,6 +100,7 @@ export default function AssetsPage() {
         holdingLabelPlural="Assets"
         type="asset"
         date={date}
+        isHistorical={isHistorical}
         onDateChange={setDate}
         previousMonth={previousMonth}
         previousTotal={previousTotal}
