@@ -90,7 +90,7 @@ export default function NetWorthHoldings<T extends Holding>({
   const [holdingToArchive, setHoldingToArchive] = useState<T>();
   const router = useRouter();
   const activeHoldings = isHistorical
-    ? holdings
+    ? holdings.filter((holding) => !holding.valueInTarget.isZero())
     : holdings.filter((holding) => !holding.archivedAt);
   const archivedHoldings = holdings
     .filter((holding) => holding.archivedAt)
