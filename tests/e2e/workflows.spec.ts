@@ -88,6 +88,46 @@ test("persists FIRE scenario inputs after refresh", async ({ page }) => {
   await expect(page.getByLabel("Invested capital")).toHaveValue("50,000.00");
 });
 
+test("shows the holding chart only after a second snapshot", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.netWorthCategory.create({
+    data: { name: "Browser test savings", type: "ASSET" },
+  });
+  const now = new Date();
+  const previousMonth = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+  );
+  const asset = await db.netWorthAsset.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      name: "Browser savings holding",
+      currency: "EUR",
+      quantities: { create: { timestamp: previousMonth, quantity: 100 } },
+    },
+  });
+
+  await page.goto(`/dashboard/assets/${asset.id}`);
+  const chartHeading = page.getByRole("heading", { name: "Value over time" });
+  const history = page.getByRole("region", { name: "Valuation history" });
+  await expect(history.getByText("Recorded", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Current value", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^As of /)).toHaveCount(0);
+  await expect(chartHeading).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add valuation" }).click();
+  const add = page.getByRole("dialog", { name: "Add monthly valuation" });
+  await add.getByPlaceholder("Quantity or value").fill("200");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(history.getByText("Recorded", { exact: true })).toHaveCount(2);
+  await expect(chartHeading).toBeVisible();
+  await expect(page.getByText("vs last month", { exact: true })).toBeVisible();
+});
+
 test("shows recorded valuations and change details on mobile", async ({
   page,
 }) => {
@@ -138,6 +178,9 @@ test("shows recorded valuations and change details on mobile", async ({
     name: /Mar 2024.*2 shares carried forward/,
   });
   await expect(carriedRow).toBeVisible();
+  await expect(
+    page.getByText("vs February 2024", { exact: true }),
+  ).toBeVisible();
   await carriedRow.click();
   await expect(
     history.getByRole("heading", { name: "Change since Feb 2024" }),

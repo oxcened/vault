@@ -30,7 +30,7 @@ import { HoldingIcon } from "~/components/holdings/holding-icon";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
-import { formatDate } from "~/utils/date";
+import { formatComparisonMonth, formatDate } from "~/utils/date";
 import { ValuationChart } from "./valuation-chart";
 import {
   ValuationBreakdown,
@@ -67,7 +67,6 @@ export type HistoryRange = "6M" | "1Y" | "ALL";
 export function HoldingDetail({
   holdingCurrency,
   holdingComputedValue,
-  valueAsOf,
   holdingName,
   holdingBrandId,
   holdingCategory = "Other",
@@ -106,7 +105,6 @@ export function HoldingDetail({
   isLiquid?: boolean;
   isPending: boolean;
   holdingComputedValue?: Decimal;
-  valueAsOf?: Date;
   holdingCurrency?: string;
   isCategoryStock?: boolean;
   ticker?: string;
@@ -279,15 +277,6 @@ export function HoldingDetail({
                             "—"
                           )}
                         </p>
-                        {valueAsOf && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            As of{" "}
-                            {formatDate({
-                              date: valueAsOf,
-                              options: { dateStyle: "medium", timeZone: "UTC" },
-                            })}
-                          </p>
-                        )}
                       </div>
                       {change && previous && (
                         <div className="text-right">
@@ -307,7 +296,11 @@ export function HoldingDetail({
                             />
                           </p>
                           <p className="text-[11px] text-muted-foreground">
-                            since {formatSnapshotMonth(previous.timestamp)}
+                            vs{" "}
+                            {formatComparisonMonth(
+                              previous.timestamp,
+                              new Date(),
+                            )}
                           </p>
                         </div>
                       )}
@@ -335,7 +328,7 @@ export function HoldingDetail({
                         )}
                       </div>
                     )}
-                    {valueHistory.length > 0 && (
+                    {valueHistory.length > 1 && (
                       <ValuationChart
                         range={historyRange}
                         onRangeChange={onHistoryRangeChange}

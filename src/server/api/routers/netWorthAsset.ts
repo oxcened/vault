@@ -244,25 +244,12 @@ export const netWorthAssetRouter = createTRPCRouter({
           ? nativeComputedValue?.times(exchangeRate.rate)
           : nativeComputedValue;
 
-        const valueAsOf = latestQuantity
-          ? new Date(
-              Math.max(
-                latestQuantity.timestamp.getTime(),
-                latestStockPrice?.timestamp.getTime() ??
-                  latestQuantity.timestamp.getTime(),
-                exchangeRate?.timestamp.getTime() ??
-                  latestQuantity.timestamp.getTime(),
-              ),
-            )
-          : undefined;
-
         return {
           ...asset,
           latestQuantity,
           latestStockPrice,
           nativeComputedValue,
           computedValue,
-          valueAsOf,
         };
       });
     }),

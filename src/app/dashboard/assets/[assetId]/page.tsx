@@ -165,7 +165,6 @@ export default function AssetDetailPage() {
         tickerExchange={data?.ticker?.exchange}
         isPending={isPending || isPendingQuantities || isPendingHistory}
         holdingComputedValue={data?.computedValue}
-        valueAsOf={data?.valueAsOf}
         quantity={data?.latestQuantity?.quantity}
         holdingName={data?.name}
         holdingBrandId={data?.brandId}
