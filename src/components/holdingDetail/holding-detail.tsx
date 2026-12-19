@@ -306,7 +306,7 @@ export function HoldingDetail({
                       )}
                     </div>
                     {isCategoryStock && (
-                      <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
+                      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                         {quantity && (
                           <Badge variant="secondary" className="gap-1">
                             <RoundedNumber value={quantity} />
