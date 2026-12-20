@@ -36,6 +36,7 @@ test("dashboard aggregates reviews handled in Monthly update", async ({ context,
   await page.getByRole("link", { name: "1 balance to review" }).click();
   await expect(page).toHaveURL(/\/dashboard\/monthly-update#balances$/);
   const balances = page.getByRole("region", { name: "Balances", exact: true });
+  await expect(balances.getByText("€4,000.00", { exact: true })).toBeVisible();
   await balances.getByRole("button", { name: "Still correct: Savings" }).click();
   await expect(balances.getByText("No balances to review.")).toBeVisible();
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Overview" }).click();
@@ -44,6 +45,57 @@ test("dashboard aggregates reviews handled in Monthly update", async ({ context,
   await page.getByRole("button", { name: "Confirm existing value" }).click();
   await page.getByRole("button", { name: "Complete month" }).click();
   await expect(page.getByText(/closing values saved/)).toBeVisible();
+  await expect(page.getByText("All closing values saved")).toBeVisible();
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Overview" }).click();
   await expect(attention.getByRole("link", { name: /Monthly update/ })).toHaveCount(0);
+
+  const previousMonth = endOfMonth(subMonths(new Date(), 2));
+  await db.exchangeRate.createMany({
+    data: [
+      {
+        baseCurrency: "NOK",
+        quoteCurrency: "JPY",
+        rate: 14.5,
+        timestamp: previousMonth,
+      },
+      {
+        baseCurrency: "SEK",
+        quoteCurrency: "JPY",
+        rate: 15.5,
+        timestamp: previousMonth,
+      },
+    ],
+  });
+  await page.addInitScript(() =>
+    localStorage.removeItem("REACT_QUERY_OFFLINE_CACHE"),
+  );
+  await page.goto("/dashboard/monthly-update");
+  const market = page.getByRole("region", { name: "Market data" });
+  const rates = market.getByRole("region", { name: "Exchange rates" });
+  await rates
+    .getByRole("button", { name: "Use previous month value for NOK → JPY" })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(390);
+  await market.getByRole("button", { name: "Save confirmed values" }).click();
+  await expect
+    .poll(() =>
+      db.exchangeRate.count({
+        where: { baseCurrency: "NOK", quoteCurrency: "JPY" },
+      }),
+    )
+    .toBe(2);
+  await expect(
+    market.getByRole("button", { name: "Save confirmed values" }),
+  ).toBeDisabled();
+  await expect(
+    rates.getByRole("textbox", { name: "Closing value for NOK → JPY" }),
+  ).toHaveValue("14.50");
+  await expect(
+    rates.getByRole("textbox", { name: "Closing value for SEK → JPY" }),
+  ).toBeEmpty();
+  await rates.getByRole("button", { name: "Use all previous" }).click();
+  await market.getByRole("button", { name: "Complete month" }).click();
+  await expect(market.getByText("All closing values saved")).toBeVisible();
 });

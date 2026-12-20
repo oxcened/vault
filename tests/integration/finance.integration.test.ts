@@ -561,7 +561,14 @@ describe("net worth balance review", () => {
 
     const monthEnd = caller(monthEndRouter, owner.id);
     const before = await monthEnd.getBalanceReviews();
-    expect(before).toHaveLength(2);
+    expect(
+      Object.fromEntries(
+        before.map(({ id, amount, currency }) => [
+          id,
+          [amount.toString(), currency],
+        ]),
+      ),
+    ).toEqual({ [asset.id]: ["4000", "EUR"], [debt.id]: ["1200", "EUR"] });
     await expect(
       caller(monthEndRouter, bob).confirmBalance({
         kind: "asset",

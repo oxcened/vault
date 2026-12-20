@@ -1,15 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
-import { format, subMonths } from "date-fns";
+import { useState } from "react";
+import { subMonths } from "date-fns";
 import {
-  ArrowRightLeft,
   ArrowUpRight,
   Check,
-  Circle,
-  CircleDollarSign,
-  ListChecks,
   Copy,
   Loader2,
   RotateCcw,
@@ -21,9 +17,10 @@ import { HoldingIcon } from "~/components/holdings/holding-icon";
 import { AmountInput } from "~/components/ui/amount-input";
 import { Button } from "~/components/ui/button";
 import { MonthPicker } from "~/components/ui/month-picker";
-import { Number as FormattedNumber } from "~/components/ui/number";
+import { Currency, Number as FormattedNumber } from "~/components/ui/number";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { formatDate, toMonthTimestamp } from "~/utils/date";
 
@@ -41,35 +38,49 @@ export default function MonthEndPage() {
 
   return (
     <main className="flex-1 bg-muted/35">
-      <div className="mx-auto w-full max-w-[72rem] px-4 pb-8 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-4xl px-4 pb-8 sm:px-6">
         <header className="flex min-h-16 items-center gap-2 pr-12 md:gap-3 md:pr-0">
           <SidebarTrigger />
           <h1 className="sr-only">Monthly update</h1>
         </header>
-        <div className="space-y-4 sm:pt-3">
+        <div className="space-y-4 pt-1 sm:space-y-5 sm:pt-3">
           <BalanceReviews />
 
-          <section aria-labelledby="market-data-heading" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section
+            aria-labelledby="market-data-heading"
+            className="overflow-hidden rounded-2xl border bg-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3.5 sm:px-5">
               <h2 id="market-data-heading" className="font-semibold">
                 Market data
               </h2>
               <MonthPicker
                 value={month}
                 maxMonth={latestClosableMonth}
-                className="w-full sm:w-auto"
+                className="w-auto shadow-none"
                 onChange={setMonth}
               />
             </div>
             {isPending ? (
-              <div className="space-y-4">
-                <Skeleton className="h-24 rounded-2xl" />
-                <Skeleton className="h-64 rounded-2xl" />
-                <Skeleton className="h-64 rounded-2xl" />
+              <div
+                role="status"
+                aria-label="Loading market data"
+                className="space-y-3 px-4 py-5 sm:px-5"
+              >
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
               </div>
             ) : data ? (
               <UpdateForm key={month.toISOString()} month={month} data={data} />
-            ) : null}
+            ) : (
+              <p
+                role="alert"
+                className="px-4 py-4 text-sm text-muted-foreground sm:px-5"
+              >
+                Couldn’t load market data.
+              </p>
+            )}
           </section>
         </div>
       </div>
@@ -82,7 +93,9 @@ function BalanceReviews() {
     data: balances = [],
     isPending,
     isError,
-  } = api.monthEnd.getBalanceReviews.useQuery();
+  } = api.monthEnd.getBalanceReviews.useQuery(undefined, {
+    refetchOnMount: "always",
+  });
   const utils = api.useUtils();
   const confirmBalance = api.monthEnd.confirmBalance.useMutation({
     onSuccess: async () => {
@@ -98,10 +111,11 @@ function BalanceReviews() {
       aria-labelledby="balance-reviews-heading"
       className="scroll-mt-4 overflow-hidden rounded-2xl border bg-card"
     >
-      <div className="border-b px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b px-4 py-3.5 sm:px-5">
         <h2 id="balance-reviews-heading" className="font-semibold">
           Balances
         </h2>
+        <span className="text-xs text-muted-foreground">Current month</span>
       </div>
       {isPending ? (
         <div className="px-4 py-3 sm:px-5">
@@ -124,10 +138,17 @@ function BalanceReviews() {
                   type={balance.kind}
                   neutral
                 />
-                <span className="min-w-0 flex-1">
+                <span className="grid min-w-0 flex-1 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3">
                   <span className="block truncate text-sm font-medium">
                     {balance.name}
                   </span>
+                  {balance.amount !== undefined && balance.currency && (
+                    <Currency
+                      value={balance.amount}
+                      options={{ currency: balance.currency }}
+                      className="text-sm font-semibold [overflow-wrap:anywhere] sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-center"
+                    />
+                  )}
                   <span className="block text-xs text-muted-foreground">
                     Balance from{" "}
                     {formatDate({
@@ -142,7 +163,7 @@ function BalanceReviews() {
                 </span>
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
+                  className="hidden size-4 shrink-0 text-muted-foreground sm:block"
                 />
               </Link>
               <Button
@@ -161,7 +182,13 @@ function BalanceReviews() {
           ))}
         </ul>
       ) : (
-        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+        <p className="flex items-center gap-2 px-4 py-3.5 text-sm text-muted-foreground sm:px-5">
+          {!isError && (
+            <Check
+              aria-hidden="true"
+              className="size-4 text-financial-positive"
+            />
+          )}
           {isError
             ? "Couldn’t load balances to review."
             : "No balances to review."}
@@ -171,64 +198,64 @@ function BalanceReviews() {
   );
 }
 
+type MarketValue = {
+  key: string;
+  title: string;
+  description?: string;
+  currentValue: string;
+  previousValue: UpdateData["stockPrices"][number]["previousValue"];
+  isClosing: boolean;
+  currency?: string;
+};
+
+const marketColumns =
+  "md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.65fr)_minmax(0,1fr)]";
+
 function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
   const utils = api.useUtils();
-  const initialStockValues = useMemo(
-    () =>
-      Object.fromEntries(
-        data.stockPrices.map((item) => [
-          item.tickerId,
-          item.currentValue?.toString() ?? "",
-        ]),
-      ),
-    [data.stockPrices],
-  );
-  const initialRateValues = useMemo(
-    () =>
-      Object.fromEntries(
-        data.exchangeRates.map((item) => [
-          `${item.baseCurrency}:${item.quoteCurrency}`,
-          item.currentValue?.toString() ?? "",
-        ]),
-      ),
-    [data.exchangeRates],
-  );
-  const [stockValues, setStockValues] =
-    useState<Record<string, string>>(initialStockValues);
-  const [rateValues, setRateValues] =
-    useState<Record<string, string>>(initialRateValues);
-  const [confirmedStocks, setConfirmedStocks] = useState<
-    Record<string, boolean>
-  >(
-    Object.fromEntries(
-      data.stockPrices.map((item) => [item.tickerId, item.isClosing]),
-    ),
-  );
-  const [confirmedRates, setConfirmedRates] = useState<Record<string, boolean>>(
-    Object.fromEntries(
-      data.exchangeRates.map((item) => [
-        `${item.baseCurrency}:${item.quoteCurrency}`,
-        item.isClosing,
-      ]),
-    ),
-  );
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const monthLabel = formatDate({
+    date: month,
+    options: { month: "long", year: "numeric", timeZone: "UTC" },
+  });
 
-  const total = data.stockPrices.length + data.exchangeRates.length;
-  const completedStocks = data.stockPrices.filter(
-    (item) =>
-      confirmedStocks[item.tickerId] &&
-      isValidValue(stockValues[item.tickerId]),
-  ).length;
-  const completedRates = data.exchangeRates.filter((item) => {
-    const key = `${item.baseCurrency}:${item.quoteCurrency}`;
-    return confirmedRates[key] && isValidValue(rateValues[key]);
-  }).length;
-  const completed = completedStocks + completedRates;
-  const remaining = total - completed;
+  const stocks = data.stockPrices.map((item) => ({
+    ...item,
+    key: `stock:${item.tickerId}`,
+    title: item.ticker,
+    description: `${item.name} · ${item.exchange}`,
+    currentValue: item.currentValue?.toString() ?? "",
+  }));
+  const rates = data.exchangeRates.map((item) => ({
+    ...item,
+    key: `rate:${item.baseCurrency}:${item.quoteCurrency}`,
+    title: `${item.baseCurrency} → ${item.quoteCurrency}`,
+    currentValue: item.currentValue?.toString() ?? "",
+    currency: item.quoteCurrency,
+  }));
+  const groups: { title: string; columnLabel: string; rows: MarketValue[] }[] =
+    [
+      { title: "Stock prices", columnLabel: "Security", rows: stocks },
+      { title: "Exchange rates", columnLabel: "Currency pair", rows: rates },
+    ].filter(({ rows }) => rows.length > 0);
+  const rows = [...stocks, ...rates];
+
+  const getValue = (row: MarketValue) => drafts[row.key] ?? row.currentValue;
+  const isReady = (row: MarketValue) =>
+    (row.isClosing || drafts[row.key] !== undefined) &&
+    isValidValue(getValue(row));
+  const readyCount = rows.filter(isReady).length;
+  const hasChanges = rows.some(
+    (row) =>
+      isReady(row) &&
+      (!row.isClosing || Number(getValue(row)) !== Number(row.currentValue)),
+  );
+  const allReady = readyCount === rows.length;
+  const allSaved = allReady && !hasChanges;
 
   const save = api.monthEnd.save.useMutation({
     onSuccess: async () => {
-      toast.success(`${format(month, "MMMM yyyy")} closing values saved.`);
+      toast.success(`${monthLabel} closing values saved.`);
       await Promise.all([
         utils.monthEnd.get.invalidate(),
         utils.monthEnd.getBalanceReviews.invalidate(),
@@ -240,6 +267,11 @@ function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
         utils.netWorthDebt.getAll.invalidate(),
         utils.dashboard.getSummary.invalidate(),
       ]);
+      setDrafts((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([, value]) => !isValidValue(value)),
+        ),
+      );
     },
     onError: (error) => toast.error(error.message),
   });
@@ -247,386 +279,217 @@ function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
   const handleSave = () => {
     save.mutate({
       month,
-      stockPrices: data.stockPrices.flatMap((item) => {
-        if (!confirmedStocks[item.tickerId]) return [];
-        const value = globalThis.Number(stockValues[item.tickerId]);
-        return Number.isFinite(value) && value > 0
-          ? [{ tickerId: item.tickerId, value }]
-          : [];
-      }),
-      exchangeRates: data.exchangeRates.flatMap((item) => {
-        const key = `${item.baseCurrency}:${item.quoteCurrency}`;
-        if (!confirmedRates[key]) return [];
-        const value = globalThis.Number(rateValues[key]);
-        return Number.isFinite(value) && value > 0
-          ? [
-              {
-                baseCurrency: item.baseCurrency,
-                quoteCurrency: item.quoteCurrency,
-                value,
-              },
-            ]
-          : [];
-      }),
+      stockPrices: stocks.filter(isReady).map((row) => ({
+        tickerId: row.tickerId,
+        value: Number(getValue(row)),
+      })),
+      exchangeRates: rates.filter(isReady).map((row) => ({
+        baseCurrency: row.baseCurrency,
+        quoteCurrency: row.quoteCurrency,
+        value: Number(getValue(row)),
+      })),
     });
   };
 
-  if (total === 0) {
+  const updateValue = (key: string, value: string) => {
+    setDrafts((current) => ({ ...current, [key]: value }));
+  };
+
+  if (!rows.length) {
     return (
-      <p className="rounded-2xl border bg-card px-4 py-4 text-sm text-muted-foreground sm:px-5">
-        No market data to update for {format(month, "MMMM yyyy")}.
+      <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+        No market data to update for {monthLabel}.
       </p>
     );
   }
 
   return (
     <>
-      <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
-            {completed === total ? (
-              <Check className="size-5" />
-            ) : (
-              <ListChecks className="size-5" />
-            )}
-          </span>
-          <div>
-            <p className="font-medium">
-              {completed === total ? "Ready to complete" : "Update in progress"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {completed === total
-                ? `All ${total} closing values are ready for ${format(month, "MMMM yyyy")}.`
-                : `${remaining} ${remaining === 1 ? "value" : "values"} remaining for ${format(month, "MMMM yyyy")}.`}
-            </p>
-          </div>
-        </div>
-        <div className="min-w-48">
-          <div className="mb-2 flex justify-between text-xs text-muted-foreground">
-            <span>{completed} ready</span>
-            <span>{total} total</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-blue-500 transition-[width]"
-              style={{ width: `${total ? (completed / total) * 100 : 0}%` }}
-            />
-          </div>
-        </div>
-      </section>
-
-      {data.stockPrices.length > 0 && (
-        <UpdateSection
-          title="Stock prices"
-          description="Monthly closing prices for actively maintained securities."
-          icon={CircleDollarSign}
-          completed={completedStocks}
-          total={data.stockPrices.length}
-          onCarryAll={() => {
-            setStockValues((values) => ({
-              ...values,
-              ...Object.fromEntries(
-                data.stockPrices.flatMap((item) =>
-                  item.previousValue
-                    ? [[item.tickerId, item.previousValue.toString()]]
-                    : [],
-                ),
-              ),
-            }));
-            setConfirmedStocks((items) => ({
-              ...items,
-              ...Object.fromEntries(
-                data.stockPrices.flatMap((item) =>
-                  item.previousValue ? [[item.tickerId, true]] : [],
-                ),
-              ),
-            }));
-          }}
-        >
-          {data.stockPrices.map((item) => (
-            <UpdateRow
-              key={item.tickerId}
-              title={item.ticker}
-              description={`${item.name} · ${item.exchange}`}
-              previous={
-                item.previousValue ? (
-                  <FormattedNumber
-                    value={item.previousValue}
-                    options={{ maximumFractionDigits: 8 }}
-                  />
-                ) : undefined
-              }
-              confirmed={confirmedStocks[item.tickerId] ?? false}
-              canConfirm={isValidValue(stockValues[item.tickerId])}
-              onConfirm={() =>
-                setConfirmedStocks((items) => ({
-                  ...items,
-                  [item.tickerId]: true,
-                }))
-              }
-              onCarry={
-                item.previousValue
-                  ? () => {
-                      setStockValues((values) => ({
-                        ...values,
-                        [item.tickerId]: item.previousValue!.toString(),
-                      }));
-                      setConfirmedStocks((items) => ({
-                        ...items,
-                        [item.tickerId]: true,
-                      }));
+      <div className="divide-y">
+        {groups.map(({ title, columnLabel, rows }) => {
+          const canCarryAll =
+            rows.some((row) => row.previousValue) &&
+            rows.some((row) => !isReady(row));
+          return (
+            <section key={title} aria-label={title}>
+              <div className="flex items-center justify-between gap-2 bg-muted/40 px-4 py-2.5 sm:px-5">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                {canCarryAll && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-2 py-1 text-muted-foreground"
+                    disabled={save.isPending}
+                    onClick={() =>
+                      setDrafts((current) => ({
+                        ...current,
+                        ...Object.fromEntries(
+                          rows.flatMap((row) =>
+                            row.previousValue
+                              ? [[row.key, row.previousValue.toString()]]
+                              : [],
+                          ),
+                        ),
+                      }))
                     }
-                  : undefined
-              }
-            >
-              <AmountInput
-                value={stockValues[item.tickerId]}
-                maxFractionDigits={8}
-                placeholder="Enter price"
-                onValueChange={(value) => {
-                  setStockValues((values) => ({
-                    ...values,
-                    [item.tickerId]: value,
-                  }));
-                  setConfirmedStocks((items) => ({
-                    ...items,
-                    [item.tickerId]: true,
-                  }));
-                }}
-              />
-            </UpdateRow>
-          ))}
-        </UpdateSection>
-      )}
-
-      {data.exchangeRates.length > 0 && (
-        <UpdateSection
-          title="Exchange rates"
-          description="Monthly conversion rates for active currency pairs."
-          icon={ArrowRightLeft}
-          completed={completedRates}
-          total={data.exchangeRates.length}
-          onCarryAll={() => {
-            setRateValues((values) => ({
-              ...values,
-              ...Object.fromEntries(
-                data.exchangeRates.flatMap((item) =>
-                  item.previousValue
-                    ? [
-                        [
-                          `${item.baseCurrency}:${item.quoteCurrency}`,
-                          item.previousValue.toString(),
-                        ],
-                      ]
-                    : [],
-                ),
-              ),
-            }));
-            setConfirmedRates((items) => ({
-              ...items,
-              ...Object.fromEntries(
-                data.exchangeRates.flatMap((item) =>
-                  item.previousValue
-                    ? [[`${item.baseCurrency}:${item.quoteCurrency}`, true]]
-                    : [],
-                ),
-              ),
-            }));
-          }}
-        >
-          {data.exchangeRates.map((item) => {
-            const key = `${item.baseCurrency}:${item.quoteCurrency}`;
-            return (
-              <UpdateRow
-                key={key}
-                title={`${item.baseCurrency} → ${item.quoteCurrency}`}
-                description={`1 ${item.baseCurrency} in ${item.quoteCurrency}`}
-                previous={
-                  item.previousValue ? (
-                    <FormattedNumber
-                      value={item.previousValue}
-                      options={{ maximumFractionDigits: 8 }}
-                    />
-                  ) : undefined
-                }
-                confirmed={confirmedRates[key] ?? false}
-                canConfirm={isValidValue(rateValues[key])}
-                onConfirm={() =>
-                  setConfirmedRates((items) => ({ ...items, [key]: true }))
-                }
-                onCarry={
-                  item.previousValue
-                    ? () => {
-                        setRateValues((values) => ({
-                          ...values,
-                          [key]: item.previousValue!.toString(),
-                        }));
-                        setConfirmedRates((items) => ({
-                          ...items,
-                          [key]: true,
-                        }));
-                      }
-                    : undefined
-                }
+                  >
+                    <RotateCcw /> Use all previous
+                  </Button>
+                )}
+              </div>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "hidden gap-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground md:grid",
+                  marketColumns,
+                )}
               >
-                <AmountInput
-                  value={rateValues[key]}
-                  currency={item.quoteCurrency}
-                  maxFractionDigits={8}
-                  placeholder="Enter rate"
-                  onValueChange={(value) => {
-                    setRateValues((values) => ({ ...values, [key]: value }));
-                    setConfirmedRates((items) => ({ ...items, [key]: true }));
-                  }}
-                />
-              </UpdateRow>
-            );
-          })}
-        </UpdateSection>
-      )}
+                <span>{columnLabel}</span>
+                <span>Previous month</span>
+                <span>Closing value</span>
+              </div>
+              <ul className="divide-y">
+                {rows.map((row) => (
+                  <UpdateRow
+                    key={row.key}
+                    row={row}
+                    value={getValue(row)}
+                    ready={isReady(row)}
+                    disabled={save.isPending}
+                    onChange={(value) => updateValue(row.key, value)}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
 
-      <section className="flex flex-col gap-4 rounded-2xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div>
-          <p className="font-medium">
-            {completed === total
-              ? "Everything is ready"
-              : `${completed} of ${total} values ready`}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {completed === total
-              ? "Complete the month to save these closing values and refresh your financial snapshots."
-              : "You can save ready values now and return later for the rest."}
-          </p>
-        </div>
-        <Button
-          className="w-full shrink-0 sm:w-auto"
-          disabled={completed === 0 || save.isPending}
-          onClick={handleSave}
+      <div className="flex flex-col gap-3 border-t bg-muted/25 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm font-medium"
         >
-          {save.isPending ? <Loader2 className="animate-spin" /> : <Save />}
-          {completed === total ? "Complete month" : "Save confirmed values"}
-        </Button>
-      </section>
+          {allSaved && (
+            <Check
+              aria-hidden="true"
+              className="size-4 text-financial-positive"
+            />
+          )}
+          {allSaved
+            ? "All closing values saved"
+            : `${readyCount} of ${rows.length} values ready`}
+        </p>
+        {!allSaved && (
+          <Button
+            type="button"
+            className="w-full shrink-0 sm:w-auto"
+            disabled={!hasChanges || save.isPending}
+            onClick={handleSave}
+          >
+            {save.isPending ? <Loader2 className="animate-spin" /> : <Save />}
+            {allReady ? "Complete month" : "Save confirmed values"}
+          </Button>
+        )}
+      </div>
     </>
   );
 }
 
-function UpdateSection({
-  title,
-  description,
-  icon: Icon,
-  completed,
-  total,
-  onCarryAll,
-  children,
+function UpdateRow({
+  row,
+  value,
+  ready,
+  disabled,
+  onChange,
 }: {
-  title: string;
-  description: string;
-  icon: typeof CircleDollarSign;
-  completed: number;
-  total: number;
-  onCarryAll: () => void;
-  children: ReactNode;
+  row: MarketValue;
+  value: string;
+  ready: boolean;
+  disabled: boolean;
+  onChange: (value: string) => void;
 }) {
+  const { previousValue } = row;
+
   return (
-    <section className="overflow-hidden rounded-2xl border bg-card">
-      <div className="flex flex-col gap-3 border-b bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Icon className="size-4" />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-semibold">{title}</h2>
-              <span className="rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border">
-                {completed}/{total} ready
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">{description}</p>
-          </div>
-        </div>
-        {completed < total && (
-          <Button variant="outline" size="sm" onClick={onCarryAll}>
-            <RotateCcw /> Use all previous
-          </Button>
+    <li
+      className={cn(
+        "grid grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] gap-x-3 gap-y-2 px-4 py-3 md:items-center md:gap-x-4 md:px-5",
+        marketColumns,
+      )}
+    >
+      <div className="col-span-2 min-w-0 md:col-span-1">
+        <p className="text-sm font-semibold [overflow-wrap:anywhere]">
+          {row.title}
+        </p>
+        {row.description && (
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {row.description}
+          </p>
         )}
       </div>
-      <div className="divide-y">{children}</div>
-    </section>
-  );
-}
-
-function UpdateRow({
-  title,
-  description,
-  previous,
-  confirmed,
-  canConfirm,
-  onConfirm,
-  onCarry,
-  children,
-}: {
-  title: string;
-  description: string;
-  previous?: ReactNode;
-  confirmed: boolean;
-  canConfirm: boolean;
-  onConfirm: () => void;
-  onCarry?: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_minmax(14rem,18rem)] sm:items-center sm:px-5">
       <div className="min-w-0">
-        <p className="font-medium">{title}</p>
-        <p className="truncate text-xs text-muted-foreground">{description}</p>
-      </div>
-      <div>
-        <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1 text-xs text-muted-foreground md:hidden">
           Previous month
         </p>
-        {previous && onCarry ? (
+        {previousValue ? (
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm font-medium tabular-nums transition-colors hover:bg-muted"
-            onClick={onCarry}
+            className="inline-flex max-w-full items-center gap-1.5 rounded text-left text-sm font-medium hover:underline focus-visible:outline focus-visible:outline-ring disabled:opacity-50"
+            aria-label={`Use previous month value for ${row.title}`}
+            disabled={disabled}
+            onClick={() => onChange(previousValue.toString())}
           >
-            {previous}
-            <Copy className="size-3 text-muted-foreground" />
-            <span className="sr-only">Use previous month value</span>
+            <FormattedNumber
+              value={previousValue}
+              options={{ maximumFractionDigits: 8 }}
+              className="min-w-0 [overflow-wrap:anywhere]"
+            />
+            <Copy
+              aria-hidden="true"
+              className="size-3 shrink-0 text-muted-foreground"
+            />
           </button>
         ) : (
-          <span className="text-sm text-muted-foreground">Not available</span>
+          <span className="text-sm text-muted-foreground">
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">Not available</span>
+          </span>
         )}
       </div>
-      <div className="min-w-0">
-        <div className="mb-1.5 flex min-h-5 items-center justify-between gap-2">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            Closing value
-          </p>
-          {confirmed && canConfirm ? (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-500">
-              <Check className="size-3.5" /> Ready
-            </span>
-          ) : canConfirm ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-5 px-1.5 text-xs"
-              disabled={!canConfirm}
-              onClick={onConfirm}
-            >
-              Confirm existing value
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-xs text-amber-500">
-              <Circle className="size-3 fill-current" /> Value required
-            </span>
-          )}
-        </div>
-        {children}
+      <div className="min-w-0 space-y-1">
+        <p className="text-xs text-muted-foreground md:hidden">Closing value</p>
+        <AmountInput
+          aria-label={`Closing value for ${row.title}`}
+          value={value}
+          currency={row.currency}
+          maxFractionDigits={8}
+          placeholder="Enter value"
+          disabled={disabled}
+          onValueChange={onChange}
+        />
+        {ready ? (
+          <span className="flex items-center gap-1 text-xs text-financial-positive">
+            <Check aria-hidden="true" className="size-3" /> Ready
+          </span>
+        ) : isValidValue(value) ? (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs"
+            disabled={disabled}
+            onClick={() => onChange(value)}
+          >
+            Confirm existing value
+          </Button>
+        ) : (
+          <span className="block text-xs text-muted-foreground">
+            Value required
+          </span>
+        )}
       </div>
-    </div>
+    </li>
   );
 }
