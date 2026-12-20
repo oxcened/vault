@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { readFile } from "node:fs/promises";
 
 const url = process.env.TEST_DATABASE_URL;
 if (
@@ -55,6 +56,190 @@ test("creates a transaction through the dashboard", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Browser test lunch").first()).toBeVisible();
+});
+
+test("downloads every match using filters independent of the list", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const otherUser = await db.user.create({
+    data: { email: "export-other-user@example.invalid" },
+  });
+  const category = await db.transactionCategory.create({
+    data: { name: "Browser export", type: "EXPENSE" },
+  });
+  const incomeCategory = await db.transactionCategory.create({
+    data: { name: "Browser export income", type: "INCOME" },
+  });
+  const transferCategory = await db.transactionCategory.create({
+    data: { name: "Browser export transfer", type: "TRANSFER" },
+  });
+  const otherExpenseCategory = await db.transactionCategory.create({
+    data: { name: "Browser export other expense", type: "EXPENSE" },
+  });
+  const transaction = {
+    createdById: userId,
+    categoryId: category.id,
+    type: "EXPENSE",
+    status: "POSTED",
+    amount: "12.345678901234567891",
+    currency: "EUR",
+    timestamp: new Date("2024-06-15T12:00:00Z"),
+  } as const;
+  await db.transaction.createMany({
+    data: [
+      ...Array.from({ length: 520 }, (_, index) => ({
+        ...transaction,
+        description: `Export match ${index}`,
+      })),
+      { ...transaction, description: '= "Export match, café"' },
+      {
+        ...transaction,
+        categoryId: incomeCategory.id,
+        type: "INCOME",
+        description: "Export match income",
+      },
+      {
+        ...transaction,
+        categoryId: transferCategory.id,
+        type: "TRANSFER",
+        description: "Export match transfer",
+      },
+      {
+        ...transaction,
+        categoryId: otherExpenseCategory.id,
+        description: "Export match unselected category",
+      },
+      {
+        ...transaction,
+        description: "Export match outside date range",
+        timestamp: new Date("2024-07-01T12:00:00Z"),
+      },
+      {
+        ...transaction,
+        description: "Export match planned",
+        status: "PLANNED",
+      },
+      {
+        ...transaction,
+        description: "Export match other user",
+        createdById: otherUser.id,
+      },
+      { ...transaction, description: "Different search term" },
+    ],
+  });
+
+  await page.goto("/dashboard/transactions?month=2024-07&type=INCOME");
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const listFilters = page.getByRole("dialog", { name: "Transaction filters" });
+  await listFilters.getByRole("combobox").click();
+  await expect(
+    page
+      .getByRole("group", { name: "Income", exact: true })
+      .getByRole("option", { name: "Browser export income, not selected" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Expense", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("option", { name: "Close", exact: true }).click();
+  await listFilters
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+
+  await page.getByRole("button", { name: "Export CSV", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export transactions" });
+  await dialog.getByLabel("From").fill("2024-06-01");
+  await dialog.getByLabel("To").fill("2024-06-30");
+  await dialog.getByLabel("Description contains").fill("export match");
+  await dialog.getByRole("combobox", { name: "Types", exact: true }).click();
+  await page.getByRole("option", { name: "Expense, not selected" }).click();
+  await page.getByRole("option", { name: "Income, not selected" }).click();
+  await page.getByRole("option", { name: "Close", exact: true }).click();
+  await dialog
+    .getByRole("combobox", { name: "Categories", exact: true })
+    .click();
+  await expect(
+    page.getByRole("group", { name: "Transfer", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("group", { name: "Expense", exact: true })
+    .getByRole("option", { name: "Browser export, not selected", exact: true })
+    .click();
+  await page
+    .getByRole("group", { name: "Income", exact: true })
+    .getByRole("option", {
+      name: "Browser export income, not selected",
+      exact: true,
+    })
+    .click();
+  await page.getByRole("option", { name: "Close", exact: true }).click();
+  let releaseExport!: () => void;
+  const exportGate = new Promise<void>((resolve) => {
+    releaseExport = resolve;
+  });
+  const trackedExport = /\/api\/transactions\/export\?downloadId=/;
+  await page.route(
+    trackedExport,
+    async (route) => {
+      await exportGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const downloadEvent = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download CSV" }).click();
+  try {
+    await expect(
+      dialog.getByRole("button", { name: "Preparing CSV…" }),
+    ).toBeDisabled();
+  } finally {
+    releaseExport();
+  }
+  const download = await downloadEvent;
+  await expect(dialog).toBeHidden();
+
+  expect(download.suggestedFilename()).toBe("transactions.csv");
+  const csv = await readFile(await download.path(), "utf8");
+  const rows = csv.trim().split("\r\n");
+  expect(rows).toHaveLength(524);
+  expect(new Set(rows).size).toBe(rows.length);
+  expect(rows[0]).toBe(
+    "ID,Timestamp (UTC),Description,Category,Type,Status,Amount,Currency",
+  );
+  expect(csv).toContain(
+    `,"'= ""Export match, café""","Browser export",EXPENSE,POSTED,12.345678901234567891,"EUR"`,
+  );
+  expect(csv).toContain(
+    '"Export match planned","Browser export",EXPENSE,PLANNED',
+  );
+  expect(csv).toContain('"Export match income","Browser export income",INCOME');
+  expect(csv).not.toMatch(
+    /outside date range|other user|Different search term|Export match transfer|unselected category/,
+  );
+
+  const categoryExport = await page.request.get("/api/transactions/export", {
+    params: { categoryId: transferCategory.id },
+  });
+  expect(categoryExport.ok()).toBe(true);
+  expect(await categoryExport.text()).toContain(
+    '"Export match transfer","Browser export transfer",TRANSFER',
+  );
+
+  await page.route(
+    trackedExport,
+    (route) => route.fulfill({ status: 503, body: "Service unavailable" }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Export CSV", exact: true }).click();
+  await dialog.getByRole("button", { name: "Download CSV" }).click();
+  await expect(
+    page.getByText("Could not export transactions. Try again."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Download CSV" }),
+  ).toBeEnabled();
 });
 
 test("creates and edits a reserve by clicking its card", async ({ page }) => {

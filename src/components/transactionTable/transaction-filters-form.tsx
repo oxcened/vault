@@ -8,13 +8,9 @@ import {
   FormMessage,
   FormDescription,
 } from "../ui/form";
-import {
-  MultiSelect,
-  MultiSelectGroup,
-  MultiSelectOption,
-} from "../ui/multi-select";
+import { TransactionCategoryFilter } from "./transaction-category-filter";
 import { useForm } from "react-hook-form";
-import { TransactionCategory, TransactionType } from "@prisma/client";
+import { type TransactionCategory, TransactionType } from "@prisma/client";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -22,7 +18,7 @@ import { Button } from "../ui/button";
 import { CalendarIcon } from "lucide-react";
 import { Calendar } from "../ui/calendar";
 import { cn } from "~/lib/utils";
-import { DateRange } from "react-day-picker";
+import type { DateRange } from "react-day-picker";
 import { endOfDay } from "date-fns";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -69,32 +65,6 @@ export const TransactionFiltersForm = ({
 
   const watchTypes = form.watch("types");
 
-  const categoriesByTypeMap = transactionCategories
-    .filter((category) => watchTypes.includes(category.type))
-    .reduce((acc, category) => {
-      const type =
-        category.type.charAt(0).toUpperCase() +
-        category.type.slice(1).toLowerCase();
-
-      if (!acc.has(type)) {
-        acc.set(type, []);
-      }
-
-      acc.get(type)!.push({
-        value: category.id,
-        label: category.name,
-      });
-
-      return acc;
-    }, new Map<string, MultiSelectOption[]>());
-
-  const categoriesByType: MultiSelectGroup[] = Array.from(
-    categoriesByTypeMap.entries(),
-  ).map(([type, categories]) => ({
-    heading: type,
-    options: categories,
-  }));
-
   return (
     <Form {...form}>
       <form
@@ -121,9 +91,7 @@ export const TransactionFiltersForm = ({
                         return checked
                           ? field.onChange([...field.value, type])
                           : field.onChange(
-                              field.value?.filter(
-                                (value: any) => value !== type,
-                              ),
+                              field.value?.filter((value) => value !== type),
                             );
                       }}
                     />
@@ -149,17 +117,12 @@ export const TransactionFiltersForm = ({
                 Leave empty to select all categories
               </FormDescription>
               <FormControl>
-                <MultiSelect
-                  options={categoriesByType}
+                <TransactionCategoryFilter
+                  categories={transactionCategories}
+                  types={watchTypes}
+                  isLoading={isLoadingCategories}
                   defaultValue={field.value}
                   onValueChange={field.onChange}
-                  placeholder={
-                    isLoadingCategories
-                      ? "Loading, please wait..."
-                      : "Choose categories..."
-                  }
-                  modalPopover
-                  disabled={isLoadingCategories}
                 />
               </FormControl>
               <FormMessage />

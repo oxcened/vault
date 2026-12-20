@@ -37,6 +37,7 @@ import { TransactionStatus, TransactionType } from "@prisma/client";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import type { SortField } from "~/server/api/routers/transaction";
 import { TransactionFiltersDialog } from "./transaction-filters-dialog";
+import { TransactionExportDialog } from "./transaction-export-dialog";
 import type { TransactionFilters as DialogTransactionFilters } from "./transaction-filters-form";
 import { type TransactionRow } from "./config";
 import { TransactionDetailDialog } from "~/app/dashboard/transactions/TransactionDetailDialog";
@@ -214,9 +215,12 @@ export function TransactionTable() {
     <div>
       <header className="flex min-h-16 items-center gap-2 pr-12 md:pr-0">
         <SidebarTrigger />
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
           {view === "TRANSACTIONS" ? (
-            <AddTransactionDropdown onSuccess={handleCreated} />
+            <>
+              <TransactionExportDialog />
+              <AddTransactionDropdown onSuccess={handleCreated} />
+            </>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
