@@ -262,9 +262,16 @@ function UpdateForm({ month, data }: { month: Date; data: UpdateData }) {
         utils.stockPrice.getAll.invalidate(),
         utils.stockTicker.getAll.invalidate(),
         utils.exchangeRate.getAll.invalidate(),
+        utils.exchangeRate.getPairs.invalidate(),
+        utils.cashFlow.invalidate(),
+        utils.envelope.getAll.invalidate(),
         utils.netWorthOverview.get.invalidate(),
         utils.netWorthAsset.getAll.invalidate(),
+        utils.netWorthAsset.getDetailById.invalidate(),
+        utils.netWorthAsset.getValueHistory.invalidate(),
         utils.netWorthDebt.getAll.invalidate(),
+        utils.netWorthDebt.getDetailById.invalidate(),
+        utils.netWorthDebt.getValueHistory.invalidate(),
         utils.dashboard.getSummary.invalidate(),
       ]);
       setDrafts((current) =>

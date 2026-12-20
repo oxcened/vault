@@ -40,6 +40,9 @@ export default function ExchangeRatesPage() {
   function refreshRates() {
     void utils.exchangeRate.getAll.invalidate();
     void utils.exchangeRate.getPairs.invalidate();
+    void utils.monthEnd.get.invalidate();
+    void utils.cashFlow.invalidate();
+    void utils.envelope.getAll.invalidate();
     void utils.netWorthOverview.get.invalidate();
     void utils.netWorthAsset.getAll.invalidate();
     void utils.netWorthAsset.getDetailById.invalidate();

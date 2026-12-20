@@ -4,12 +4,9 @@ import {
   createExchangeRateSchema,
   updateExchangeRateSchema,
 } from "~/trpc/schemas/exchangeRate";
-import { appEmitter } from "~/server/eventBus";
+import { saveMarketDataChanges } from "~/server/services/marketData";
 import { TRPCError } from "@trpc/server";
-import {
-  toMonthTimestampEnd,
-  toNextMonthTimestamp,
-} from "~/utils/date";
+import { toMonthTimestampEnd, toNextMonthTimestamp } from "~/utils/date";
 
 export const exchangeRateRouter = createTRPCRouter({
   getPairs: protectedProcedure.query(({ ctx }) =>
@@ -52,82 +49,89 @@ export const exchangeRateRouter = createTRPCRouter({
 
   create: protectedProcedure
     .input(createExchangeRateSchema)
-    .mutation(async ({ input, ctx }) => {
-      const baseCurrency = input.baseCurrency.toUpperCase();
-      const quoteCurrency = input.quoteCurrency.toUpperCase();
-      const timestamp = toMonthTimestampEnd(input.timestamp);
-      const existing = await ctx.db.exchangeRate.findFirst({
-        where: {
-          baseCurrency,
-          quoteCurrency,
-          timestamp: { gte: timestamp, lt: toNextMonthTimestamp(timestamp) },
-        },
-      });
-      if (existing) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message:
-            "An exchange rate already exists for this currency pair and month. Edit it instead.",
+    .mutation(({ input, ctx }) =>
+      saveMarketDataChanges(ctx.db, async (db) => {
+        const baseCurrency = input.baseCurrency.toUpperCase();
+        const quoteCurrency = input.quoteCurrency.toUpperCase();
+        const timestamp = toMonthTimestampEnd(input.timestamp);
+        const existing = await db.exchangeRate.findFirst({
+          where: {
+            baseCurrency,
+            quoteCurrency,
+            timestamp: { gte: timestamp, lt: toNextMonthTimestamp(timestamp) },
+          },
         });
-      }
-      return ctx.db.exchangeRate.create({
-        data: {
-          baseCurrency,
-          quoteCurrency,
-          rate: input.rate,
-          timestamp,
-          isClosing: false,
-          confirmedAt: null,
-        },
-      });
-    }),
+        if (existing) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message:
+              "An exchange rate already exists for this currency pair and month. Edit it instead.",
+          });
+        }
+        const created = await db.exchangeRate.create({
+          data: {
+            baseCurrency,
+            quoteCurrency,
+            rate: input.rate,
+            timestamp,
+            isClosing: false,
+            confirmedAt: null,
+          },
+        });
+        return { result: created, exchangeRates: [created] };
+      }),
+    ),
   update: protectedProcedure
     .input(updateExchangeRateSchema)
-    .mutation(async ({ input, ctx }) => {
-      const baseCurrency = input.baseCurrency.toUpperCase();
-      const quoteCurrency = input.quoteCurrency.toUpperCase();
-      const timestamp = toMonthTimestampEnd(input.timestamp);
-      const existing = await ctx.db.exchangeRate.findFirst({
-        where: {
-          baseCurrency,
-          quoteCurrency,
-          id: { not: input.id },
-          timestamp: { gte: timestamp, lt: toNextMonthTimestamp(timestamp) },
-        },
-      });
-      if (existing) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message:
-            "An exchange rate already exists for this currency pair and month.",
+    .mutation(({ input, ctx }) =>
+      saveMarketDataChanges(ctx.db, async (db) => {
+        const baseCurrency = input.baseCurrency.toUpperCase();
+        const quoteCurrency = input.quoteCurrency.toUpperCase();
+        const timestamp = toMonthTimestampEnd(input.timestamp);
+        const existing = await db.exchangeRate.findFirst({
+          where: {
+            baseCurrency,
+            quoteCurrency,
+            id: { not: input.id },
+            timestamp: { gte: timestamp, lt: toNextMonthTimestamp(timestamp) },
+          },
         });
-      }
-      const updated = await ctx.db.exchangeRate.update({
-        where: { id: input.id },
-        data: {
-          baseCurrency,
-          quoteCurrency,
-          rate: input.rate,
-          timestamp,
-          isClosing: false,
-          confirmedAt: null,
-        },
-      });
+        if (existing) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message:
+              "An exchange rate already exists for this currency pair and month.",
+          });
+        }
+        const previous = await db.exchangeRate.findUniqueOrThrow({
+          where: { id: input.id },
+          select: { baseCurrency: true, quoteCurrency: true, timestamp: true },
+        });
+        const updated = await db.exchangeRate.update({
+          where: { id: input.id },
+          data: {
+            baseCurrency,
+            quoteCurrency,
+            rate: input.rate,
+            timestamp,
+            isClosing: false,
+            confirmedAt: null,
+          },
+        });
 
-      appEmitter.emit("exchangeRate:updated", { exchangeRateId: updated.id });
-
-      return updated;
-    }),
+        return { result: updated, exchangeRates: [previous, updated] };
+      }),
+    ),
 
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
-    .mutation(async ({ input, ctx }) => {
-      const deleted = await ctx.db.exchangeRate.delete({
-        where: { id: input.id },
-      });
+    .mutation(({ input, ctx }) =>
+      saveMarketDataChanges(ctx.db, async (db) => {
+        const deleted = await db.exchangeRate.delete({
+          where: { id: input.id },
+        });
 
-      appEmitter.emit("exchangeRate:updated", { exchangeRateId: deleted.id });
-
-      return deleted;
-    }),
+        return { result: deleted, exchangeRates: [deleted] };
+      }),
+    ),
 });

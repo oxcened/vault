@@ -3,7 +3,7 @@ import { endOfMonth, subMonths } from "date-fns";
 import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { appEmitter } from "~/server/eventBus";
+import { saveMarketDataChanges } from "~/server/services/marketData";
 import {
   toMonthTimestamp,
   toMonthTimestampEnd,
@@ -256,9 +256,9 @@ export const monthEndRouter = createTRPCRouter({
       const nextMonth = toNextMonthTimestamp(monthStart);
       const timestamp = toMonthTimestampEnd(monthStart);
 
-      const updatedIds = await ctx.db.$transaction(async (db) => {
-        const stockPriceIds: string[] = [];
-        const exchangeRateIds: string[] = [];
+      return saveMarketDataChanges(ctx.db, async (db) => {
+        const stockPrices = [];
+        const exchangeRates = [];
 
         for (const item of input.stockPrices) {
           const existing = await db.stockPriceHistory.findFirst({
@@ -277,7 +277,7 @@ export const monthEndRouter = createTRPCRouter({
                 confirmedAt: new Date(),
               },
             });
-            stockPriceIds.push(updated.id);
+            stockPrices.push(updated);
           } else {
             const created = await db.stockPriceHistory.create({
               data: {
@@ -288,7 +288,7 @@ export const monthEndRouter = createTRPCRouter({
                 confirmedAt: new Date(),
               },
             });
-            stockPriceIds.push(created.id);
+            stockPrices.push(created);
           }
         }
 
@@ -312,7 +312,7 @@ export const monthEndRouter = createTRPCRouter({
                 confirmedAt: new Date(),
               },
             });
-            exchangeRateIds.push(updated.id);
+            exchangeRates.push(updated);
           } else {
             const created = await db.exchangeRate.create({
               data: {
@@ -324,19 +324,15 @@ export const monthEndRouter = createTRPCRouter({
                 confirmedAt: new Date(),
               },
             });
-            exchangeRateIds.push(created.id);
+            exchangeRates.push(created);
           }
         }
 
-        return { stockPriceIds, exchangeRateIds };
+        return {
+          result: { updated: stockPrices.length + exchangeRates.length },
+          stockPrices,
+          exchangeRates,
+        };
       });
-
-      updatedIds.stockPriceIds.forEach((stockPriceId) =>
-        appEmitter.emit("stockPrice:updated", { stockPriceId }),
-      );
-      updatedIds.exchangeRateIds.forEach((exchangeRateId) =>
-        appEmitter.emit("exchangeRate:updated", { exchangeRateId }),
-      );
-      return { updated: input.stockPrices.length + input.exchangeRates.length };
     }),
 });

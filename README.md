@@ -197,21 +197,20 @@ This app uses a fully reactive, event-driven architecture to keep derived financ
 
 ### Event-Driven Data Flow
 
-Whenever core data changes — like assets, debts, transactions, stock prices, or exchange rates — the system emits events that represent **facts** about what happened. These events are handled by dedicated listeners that determine whether and how to trigger updates to derived data.
+Changes to assets, debts, and transactions emit events that listeners use to update derived data.
 
 **Example event types:**
 
 - `asset:updated`
 - `debt:updated`
 - `transaction:updated`
-- `exchangeRate:updated`
-- `stockPrice:updated`
 
 ### Derived Data & Smart Recomputes
 
 Derived data (like Net Worth or Cash Flow) is not recomputed blindly. Instead:
 
-- **Shared data changes** (e.g. stock prices, exchange rates) trigger recomputes **only for affected snapshots**, based on a `DerivedDataDependency` table.
+- **Stock price changes** recompute net worth as part of the save for users who hold that ticker, from the changed month through the months the price carries forward.
+- **Exchange rate changes** recompute net worth for assets and debts that use the rate at month-end and cash flow for posted transactions that use it on their transaction date. The save updates the affected snapshots before it returns.
 - **User-specific changes** (assets, debts, transactions) use smart recompute functions like:
   - `recomputeNetWorthForUserFrom(...)`
   - `recomputeCashFlowForUserFrom(...)`
@@ -227,9 +226,7 @@ Every derived data snapshot tracks the specific inputs it used:
 
 This allows:
 
-- ✅ Precise invalidation when inputs change
-- ✅ No over-computation
-- ✅ Full traceability of what influenced what
+The dependency records show which inputs each snapshot used.
 
 ## 🛠 Who’s Behind This?
 

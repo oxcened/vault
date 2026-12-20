@@ -2,18 +2,6 @@ import { type Prisma, type PrismaClient } from "@prisma/client";
 import { APP_CURRENCY } from "~/constants";
 import { toNextMonthTimestamp } from "~/utils/date";
 
-export async function recomputeDerivedDataForDependency({
-  db,
-  dependencyType,
-  dependencyKey,
-}: {
-  db: Pick<PrismaClient, "$executeRaw">;
-  dependencyType: "ExchangeRate" | "StockPrice";
-  dependencyKey: string;
-}) {
-  return db.$executeRaw`SELECT recompute_derived_data_for_dependency(${dependencyType}::TEXT, ${dependencyKey}::TEXT, ${APP_CURRENCY}::VARCHAR)`;
-}
-
 export async function recomputeNetWorthForUserFrom({
   db,
   userId,

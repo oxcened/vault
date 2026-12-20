@@ -10,6 +10,9 @@ import { netWorthDebtRouter } from "~/server/api/routers/netWorthDebt";
 import { envelopeRouter } from "~/server/api/routers/envelope";
 import { recurringTransactionRouter } from "~/server/api/routers/recurringTransaction";
 import { monthEndRouter } from "~/server/api/routers/monthEnd";
+import { stockPriceRouter } from "~/server/api/routers/stockPrice";
+import { exchangeRateRouter } from "~/server/api/routers/exchangeRate";
+import { toMonthTimestampEnd } from "~/utils/date";
 
 const url = process.env.TEST_DATABASE_URL;
 if (
@@ -450,6 +453,224 @@ describe("holding valuation history", () => {
   });
 });
 
+describe("stock price valuations", () => {
+  it("refreshes both owners' snapshots through the months a price carries forward", async () => {
+    const createOwner = (name: string) =>
+      db.user.create({ data: { email: `${name}-price@example.invalid` } });
+    const [first, second, unrelated] = await Promise.all([
+      createOwner("first"),
+      createOwner("second"),
+      createOwner("unrelated"),
+    ]);
+    const ticker = await db.stockTicker.create({
+      data: { ticker: "CARRY", exchange: "TEST", name: "Carry-forward stock" },
+    });
+    const february = new Date("2024-02-01T00:00:00Z");
+    const april = new Date("2024-04-01T00:00:00Z");
+    const may = new Date("2024-05-01T00:00:00Z");
+    await db.stockPriceHistory.createMany({
+      data: [
+        { tickerId: ticker.id, timestamp: february, price: 10 },
+        { tickerId: ticker.id, timestamp: may, price: 30 },
+      ],
+    });
+    for (const owner of [first, second, unrelated]) {
+      await db.netWorthAsset.create({
+        data: {
+          createdById: owner.id,
+          categoryId: holdingCategory,
+          name: "Holding",
+          currency: "EUR",
+          tickerId: owner === unrelated ? null : ticker.id,
+          quantities: { create: { timestamp: february, quantity: 2 } },
+        },
+      });
+      for (const date of [february, month, april, may]) {
+        await db.$executeRaw`SELECT update_net_worth_for_user_month(${owner.id}::TEXT, ${date}::TIMESTAMP, 'EUR'::TEXT)`;
+      }
+    }
+
+    const snapshots = (userId: string) =>
+      db.netWorth.findMany({
+        where: { createdById: userId },
+        orderBy: { timestamp: "asc" },
+      });
+    const before = await snapshots(first.id);
+    const unrelatedBefore = await snapshots(unrelated.id);
+    const prices = caller(stockPriceRouter, first.id);
+    const created = await prices.create({
+      tickerId: ticker.id,
+      timestamp: month,
+      price: 20,
+    });
+
+    for (const owner of [first, second]) {
+      expect(
+        (await snapshots(owner.id)).map(({ netValue }) => +netValue),
+      ).toEqual([20, 40, 40, 60]);
+    }
+    const after = await snapshots(first.id);
+    expect(after[0]).toEqual(before[0]);
+    expect(after[3]).toEqual(before[3]);
+    expect(await snapshots(unrelated.id)).toEqual(unrelatedBefore);
+
+    await prices.update({
+      id: created.id,
+      tickerId: ticker.id,
+      timestamp: april,
+      price: 25,
+    });
+    expect(
+      (await snapshots(second.id)).map(({ netValue }) => +netValue),
+    ).toEqual([20, 20, 50, 60]);
+
+    await prices.delete({ id: created.id });
+    expect(
+      (await snapshots(second.id)).map(({ netValue }) => +netValue),
+    ).toEqual([20, 20, 20, 60]);
+  });
+
+  it("creates the current snapshot when the first closing price is saved", async () => {
+    const owner = await db.user.create({
+      data: { email: "first-closing-price@example.invalid" },
+    });
+    const ticker = await db.stockTicker.create({
+      data: { ticker: "FIRST", exchange: "TEST", name: "First closing price" },
+    });
+    const [{ month: currentMonth }] = await db.$queryRaw<[{ month: Date }]>`
+      SELECT date_trunc('month', CURRENT_DATE::TIMESTAMP) AS month
+    `;
+    await db.netWorthAsset.create({
+      data: {
+        createdById: owner.id,
+        categoryId: holdingCategory,
+        name: "New stock",
+        currency: "EUR",
+        tickerId: ticker.id,
+        quantities: { create: { timestamp: currentMonth, quantity: 3 } },
+      },
+    });
+
+    await caller(monthEndRouter, owner.id).save({
+      month: currentMonth,
+      stockPrices: [{ tickerId: ticker.id, value: 12 }],
+      exchangeRates: [],
+    });
+
+    const snapshot = await db.netWorth.findFirstOrThrow({
+      where: {
+        createdById: owner.id,
+        timestamp: toMonthTimestampEnd(currentMonth),
+      },
+    });
+    expect(snapshot.netValue.toNumber()).toBe(36);
+  });
+});
+
+describe("exchange rate valuations", () => {
+  it("applies a first rate by month-end for net worth and by transaction date for cash flow", async () => {
+    const owner = await db.user.create({
+      data: { email: "exchange-rate-valuations@example.invalid" },
+    });
+    const july = new Date("2024-07-01T00:00:00Z");
+    const august = new Date("2024-08-01T00:00:00Z");
+    const september = new Date("2024-09-01T00:00:00Z");
+    const holding = {
+      createdById: owner.id,
+      categoryId: holdingCategory,
+      currency: "CHF",
+    };
+    await db.netWorthAsset.create({
+      data: {
+        ...holding,
+        name: "Foreign asset",
+        quantities: { create: { timestamp: july, quantity: 100 } },
+      },
+    });
+    await db.netWorthDebt.create({
+      data: {
+        ...holding,
+        name: "Foreign debt",
+        quantities: { create: { timestamp: july, quantity: 25 } },
+      },
+    });
+    await db.transaction.createMany({
+      data: [
+        new Date("2024-07-30T12:00:00Z"),
+        new Date("2024-07-31T12:00:00Z"),
+        august,
+        new Date("2024-08-31T12:00:00Z"),
+        september,
+      ].map((timestamp) => ({
+        createdById: owner.id,
+        categoryId: expenseCategory,
+        type: "EXPENSE",
+        timestamp,
+        description: "Foreign expense",
+        currency: "CHF",
+        amount: 10,
+      })),
+    });
+    await db.exchangeRate.create({
+      data: {
+        baseCurrency: "CHF",
+        quoteCurrency: "EUR",
+        timestamp: september,
+        rate: 3,
+      },
+    });
+    for (const date of [july, august, september]) {
+      await db.$executeRaw`SELECT update_net_worth_for_user_month(${owner.id}::TEXT, ${date}::TIMESTAMP, 'EUR'::TEXT)`;
+      await db.$executeRaw`SELECT update_cash_flow_for_user_month(${owner.id}::TEXT, ${date}::TIMESTAMP, 'EUR'::TEXT)`;
+    }
+
+    const snapshots = async () => {
+      const where = { createdById: owner.id };
+      const [netWorth, cashFlow] = await Promise.all([
+        db.netWorth.findMany({ where, orderBy: { timestamp: "asc" } }),
+        db.cashFlow.findMany({ where, orderBy: { timestamp: "asc" } }),
+      ]);
+      return { netWorth, cashFlow };
+    };
+    const before = await snapshots();
+    const rates = caller(exchangeRateRouter, owner.id);
+    const pair = { baseCurrency: "CHF", quoteCurrency: "EUR" };
+    const created = await rates.create({ ...pair, timestamp: july, rate: 2 });
+    const after = await snapshots();
+    expect(after.netWorth.map(({ netValue }) => netValue.toNumber())).toEqual([
+      150, 150, 225,
+    ]);
+    expect(after.cashFlow.map(({ expenses }) => expenses.toNumber())).toEqual([
+      30, 40, 30,
+    ]);
+    expect(after.netWorth[2]).toEqual(before.netWorth[2]);
+    expect(after.cashFlow[2]).toEqual(before.cashFlow[2]);
+
+    await rates.update({
+      ...pair,
+      id: created.id,
+      timestamp: august,
+      rate: 2.5,
+    });
+    const moved = await snapshots();
+    expect(moved.netWorth.map(({ netValue }) => netValue.toNumber())).toEqual([
+      75, 187.5, 225,
+    ]);
+    expect(moved.cashFlow.map(({ expenses }) => expenses.toNumber())).toEqual([
+      20, 35, 30,
+    ]);
+
+    await rates.delete({ id: created.id });
+    const deleted = await snapshots();
+    expect(deleted.netWorth.map(({ netValue }) => netValue.toNumber())).toEqual(
+      [75, 75, 225],
+    );
+    expect(deleted.cashFlow.map(({ expenses }) => expenses.toNumber())).toEqual(
+      [20, 20, 30],
+    );
+  });
+});
+
 describe("month-end market data", () => {
   it("saves closing prices and exchange rates for the selected month", async () => {
     const ticker = await db.stockTicker.create({
@@ -474,6 +695,52 @@ describe("month-end market data", () => {
     expect(rate.isClosing).toBe(true);
     expect(price.timestamp.toISOString()).toBe("2024-03-31T00:00:00.000Z");
   });
+  it("creates updated snapshots when Monthly Update saves only an exchange rate", async () => {
+    const owner = await db.user.create({
+      data: { email: "first-closing-rate@example.invalid" },
+    });
+    const [{ month: currentMonth }] = await db.$queryRaw<[{ month: Date }]>`
+      SELECT date_trunc('month', CURRENT_DATE::TIMESTAMP) AS month
+    `;
+    const closingDate = toMonthTimestampEnd(currentMonth);
+    await db.netWorthAsset.create({
+      data: {
+        createdById: owner.id,
+        categoryId: holdingCategory,
+        name: "Foreign account",
+        currency: "CAD",
+        quantities: { create: { timestamp: currentMonth, quantity: 100 } },
+      },
+    });
+    await db.transaction.create({
+      data: {
+        createdById: owner.id,
+        categoryId: expenseCategory,
+        currency: "CAD",
+        type: "EXPENSE",
+        description: "Foreign expense",
+        timestamp: closingDate,
+        amount: 20,
+      },
+    });
+    await caller(monthEndRouter, owner.id).save({
+      month: currentMonth,
+      stockPrices: [],
+      exchangeRates: [
+        { baseCurrency: "CAD", quoteCurrency: "EUR", value: 0.5 },
+      ],
+    });
+    const [netWorth, cashFlow] = await Promise.all([
+      db.netWorth.findFirstOrThrow({
+        where: { createdById: owner.id, timestamp: closingDate },
+      }),
+      db.cashFlow.findFirstOrThrow({
+        where: { createdById: owner.id, timestamp: currentMonth },
+      }),
+    ]);
+    expect(netWorth.netValue.toNumber()).toBe(50);
+    expect(cashFlow.expenses.toNumber()).toBe(10);
+  });
   it("updates dependent valuations after closing prices and exchange rates change", async () => {
     const ticker = await db.stockTicker.create({
       data: { ticker: "FXTEST", exchange: "TEST", name: "FX stock" },
@@ -490,11 +757,8 @@ describe("month-end market data", () => {
     await db.netWorthAssetQuantity.create({
       data: { netWorthAssetId: asset.id, timestamp: month, quantity: 10 },
     });
-    const stock = await db.stockPriceHistory.create({
+    await db.stockPriceHistory.create({
       data: { tickerId: ticker.id, timestamp: month, price: 10 },
-    });
-    const rate = await db.exchangeRate.findFirstOrThrow({
-      where: { baseCurrency: "USD", quoteCurrency: "EUR", timestamp: month },
     });
     await db.$executeRaw`SELECT update_net_worth_for_user_month(${alice}::TEXT, ${month}::TIMESTAMP, 'EUR'::TEXT)`;
     const before = await db.netWorth.findFirstOrThrow({
@@ -510,8 +774,6 @@ describe("month-end market data", () => {
         { baseCurrency: "USD", quoteCurrency: "EUR", value: 1.1 },
       ],
     });
-    await db.$executeRaw`SELECT recompute_derived_data_for_dependency('StockPrice'::TEXT, ${stock.id}::TEXT, 'EUR'::TEXT)`;
-    await db.$executeRaw`SELECT recompute_derived_data_for_dependency('ExchangeRate'::TEXT, ${rate.id}::TEXT, 'EUR'::TEXT)`;
     const after = await db.netWorth.findFirstOrThrow({
       where: {
         createdById: alice,

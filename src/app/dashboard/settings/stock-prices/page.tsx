@@ -31,6 +31,7 @@ export default function StockPricesPage() {
   function refreshPrices() {
     void utils.stockPrice.getAll.invalidate();
     void utils.stockTicker.getAll.invalidate();
+    void utils.monthEnd.get.invalidate();
     void utils.netWorthOverview.get.invalidate();
     void utils.netWorthAsset.getAll.invalidate();
     void utils.netWorthAsset.getDetailById.invalidate();
