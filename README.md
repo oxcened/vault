@@ -159,7 +159,7 @@ Vault is built with the **T3 Stack**, making it scalable and efficient.
 
 ## 📸 Screenshots
 
-Here’s a quick look at Vault in action:
+These desktop and mobile screenshots use Vault’s demo data.
 
 - **Dashboard Overview**
   ![Vault Dashboard](docs/screenshots/dashboard.png)
