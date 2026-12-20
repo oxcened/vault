@@ -38,6 +38,13 @@ const items: MobileNavItem[] = [
     isActive: (pathname) => pathname === "/dashboard",
   },
   {
+    title: "Net worth",
+    href: "/dashboard/net-worth",
+    icon: Wallet,
+    isActive: (pathname) =>
+      /^\/dashboard\/(net-worth|assets|debts)(?:\/|$)/.test(pathname),
+  },
+  {
     title: "Cash flow",
     href: "/dashboard/cash-flow",
     icon: ArrowLeftRight,
@@ -48,13 +55,6 @@ const items: MobileNavItem[] = [
     href: "/dashboard/transactions",
     icon: ReceiptText,
     isActive: (pathname) => pathname.startsWith("/dashboard/transactions"),
-  },
-  {
-    title: "Net worth",
-    href: "/dashboard/net-worth",
-    icon: Wallet,
-    isActive: (pathname) =>
-      /^\/dashboard\/(net-worth|assets|debts)(?:\/|$)/.test(pathname),
   },
 ];
 
