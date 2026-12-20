@@ -17,16 +17,7 @@ import {
 import { Currency } from "~/components/ui/number";
 import { cn } from "~/lib/utils";
 import { formatDate } from "~/utils/date";
-import {
-  ArrowDownLeft,
-  ArrowRightLeft,
-  ArrowUpRight,
-  CalendarDays,
-  Coins,
-  Pencil,
-  RotateCcw,
-  Tag,
-} from "lucide-react";
+import { Pencil } from "lucide-react";
 
 export type TransactionDetailDialogProps = {
   transaction?: TransactionRow;
@@ -47,61 +38,22 @@ export function TransactionDetailDialog({
     transaction.type === "EXPENSE" ? -1 : 1,
   );
   const isRefund = transaction.type === "EXPENSE" && transaction.amount.isNeg();
-  const isExpense = transaction.type === "EXPENSE" && !isRefund;
-  const isIncome = transaction.type === "INCOME";
-  const AmountIcon = isRefund
-    ? RotateCcw
-    : isExpense
-      ? ArrowUpRight
-      : isIncome
-        ? ArrowDownLeft
-        : ArrowRightLeft;
   const amountLabel = isRefund
     ? "Refund"
-    : isExpense
+    : transaction.type === "EXPENSE"
       ? "Money out"
-      : isIncome
+      : transaction.type === "INCOME"
         ? "Money in"
         : "Transfer";
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-md">
-        <div className="space-y-5 p-6">
-          <DialogHeader className="pr-8">
-            <div className="min-w-0 space-y-1.5 text-left">
-              <DialogTitle className="truncate leading-tight">
-                {transaction.description}
-              </DialogTitle>
-              {transaction.status !== "POSTED" && (
-                <Badge variant="secondary" className="capitalize">
-                  {transaction.status.toLowerCase()}
-                </Badge>
-              )}
-            </div>
-            <DialogDescription className="sr-only">
-              Transaction details
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="flex items-center justify-between gap-4 py-2">
-            <div className="flex items-center gap-2">
-              <div
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full",
-                  (isRefund || isIncome) &&
-                    "bg-emerald-500/10 text-financial-positive",
-                  isExpense && "bg-red-500/10 text-financial-negative",
-                  transaction.type === "TRANSFER" &&
-                    "bg-muted text-muted-foreground",
-                )}
-              >
-                <AmountIcon className="size-4" />
-              </div>
-              <p className="text-sm font-medium text-muted-foreground">
-                {amountLabel}
-              </p>
-            </div>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[26rem] gap-0 rounded-2xl bg-card p-0 shadow-2xl sm:rounded-2xl [&>button:last-child]:grid [&>button:last-child]:size-8 [&>button:last-child]:place-items-center [&>button:last-child]:rounded-full">
+        <DialogHeader className="items-center gap-3 space-y-0 border-b px-5 pb-5 pt-6 sm:px-6 sm:text-center">
+          <DialogTitle className="w-full px-7 text-base leading-snug [overflow-wrap:anywhere]">
+            {transaction.description}
+          </DialogTitle>
+          <div className="flex min-w-0 max-w-full flex-col items-center gap-1.5">
             <Currency
               value={displayAmount}
               options={{
@@ -109,42 +61,45 @@ export function TransactionDetailDialog({
                 signDisplay: "always",
               }}
               className={cn(
-                "text-xl font-semibold tracking-tight",
+                "max-w-full text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-none tracking-[-0.045em] [overflow-wrap:anywhere]",
                 displayAmount.isPos() && "text-financial-positive",
                 displayAmount.isNeg() && "text-financial-negative",
               )}
             />
-          </div>
-
-          <dl className="overflow-hidden rounded-xl border text-sm">
-            <div className="flex items-center gap-3 border-b px-4 py-3">
-              <Tag className="size-4 text-muted-foreground" />
-              <dt className="text-muted-foreground">Category</dt>
-              <dd className="ml-auto font-medium">
-                {transaction.category.name}
-              </dd>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <DialogDescription className="text-xs">
+                {amountLabel}
+              </DialogDescription>
+              {transaction.status !== "POSTED" && (
+                <Badge variant="secondary" className="capitalize">
+                  {transaction.status.toLowerCase()}
+                </Badge>
+              )}
             </div>
-            <div className="flex items-center gap-3 border-b px-4 py-3">
-              <CalendarDays className="size-4 text-muted-foreground" />
-              <dt className="text-muted-foreground">Date</dt>
-              <dd className="ml-auto text-right font-medium">
+          </div>
+        </DialogHeader>
+
+        <dl className="divide-y px-5 text-sm sm:px-6">
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3 py-3.5">
+            <dt className="text-muted-foreground">Category</dt>
+            <dd className="text-right font-medium [overflow-wrap:anywhere]">
+              {transaction.category.name}
+            </dd>
+          </div>
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3 py-3.5">
+            <dt className="text-muted-foreground">Date</dt>
+            <dd className="text-right font-medium">
+              <time dateTime={transaction.timestamp.toISOString()}>
                 {formatDate({
                   date: transaction.timestamp,
                   options: { dateStyle: "medium", timeStyle: "short" },
                 })}
-              </dd>
-            </div>
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Coins className="size-4 text-muted-foreground" />
-              <dt className="text-muted-foreground">Currency</dt>
-              <dd className="ml-auto font-medium">
-                {transaction.currency.toUpperCase()}
-              </dd>
-            </div>
-          </dl>
-        </div>
+              </time>
+            </dd>
+          </div>
+        </dl>
 
-        <DialogFooter className="flex-row justify-end gap-2 border-t bg-muted/20 px-6 py-4">
+        <DialogFooter className="flex-row justify-between gap-2 border-t px-5 py-3 sm:justify-between sm:space-x-0 sm:px-6">
           <TransactionActions
             transaction={transaction}
             showEdit={false}
@@ -152,6 +107,7 @@ export function TransactionDetailDialog({
             onDeleted={() => onOpenChange(false)}
           />
           <Button
+            type="button"
             onClick={() => {
               onOpenChange(false);
               onEdit(transaction);

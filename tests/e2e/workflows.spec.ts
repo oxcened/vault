@@ -58,6 +58,51 @@ test("creates a transaction through the dashboard", async ({ page }) => {
   await expect(page.getByText("Browser test lunch").first()).toBeVisible();
 });
 
+test("keeps transaction details and actions readable on a narrow screen", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.transactionCategory.findUniqueOrThrow({
+    where: { name: "Housing" },
+  });
+  const description =
+    "November rent and building maintenance — Ref-VLT-20261126-004219-887103";
+  await db.transaction.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      description,
+      type: "EXPENSE",
+      currency: "EUR",
+      amount: "123.00",
+      timestamp: new Date("2026-11-26T17:55:00Z"),
+    },
+  });
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/dashboard/transactions?month=2026-11");
+  await page.getByRole("button", { name: `View ${description}` }).click();
+  const dialog = page.getByRole("dialog", { name: description });
+  const heading = dialog.getByRole("heading", { name: description });
+  await expect(heading).toBeVisible();
+  await expect
+    .poll(() =>
+      heading.evaluate((element) => element.scrollWidth <= element.clientWidth),
+    )
+    .toBe(true);
+  await expect(dialog.getByText("-€123.00", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Housing", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit transaction" }),
+  ).toBeVisible();
+});
+
 test("downloads every match using filters independent of the list", async ({
   page,
 }) => {
