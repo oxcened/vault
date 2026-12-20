@@ -346,6 +346,7 @@ test("exports cash flow category totals for an independent date range", async ({
       {
         ...transaction,
         amount: 100,
+        description: "September opening expense",
         timestamp: new Date("2024-08-31T22:00:00Z"),
       },
       { ...transaction, amount: 75, currency: "USD" },
@@ -359,7 +360,14 @@ test("exports cash flow category totals for an independent date range", async ({
       {
         ...transaction,
         amount: 40,
+        description: "September 16 expense",
         timestamp: new Date("2024-09-15T22:00:00Z"),
+      },
+      {
+        ...transaction,
+        amount: 5,
+        description: "October expense",
+        timestamp: new Date("2024-10-05T12:00:00Z"),
       },
       { ...transaction, amount: 250, type: "INCOME", categoryId: income.id },
       { ...transaction, amount: 70, type: "TRANSFER", categoryId: transfer.id },
@@ -374,7 +382,7 @@ test("exports cash flow category totals for an independent date range", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/cash-flow");
   const byCategory = page.getByRole("region", { name: "By category" });
-  await expect(byCategory.getByText("No expenses this month")).toBeVisible();
+  await expect(byCategory.getByText("€5 total expenses")).toBeVisible();
   await byCategory.getByRole("button", { name: "Export CSV" }).click();
   const dialog = page.getByRole("dialog", { name: "Export category totals" });
   await dialog.getByLabel("From", { exact: true }).click();
@@ -400,13 +408,40 @@ test("exports cash flow category totals for an independent date range", async ({
   ]);
   await expect(dialog).toBeHidden();
 
-  await byCategory.getByRole("button", { name: "October 2024" }).click();
-  await page.getByRole("button", { name: "Sep", exact: true }).click();
+  const rangePicker = byCategory.getByRole("button", {
+    name: /^Category date range:/,
+  });
+  const calendar = page.getByRole("dialog", {
+    name: "Category date range calendar",
+  });
+  await rangePicker.click();
+  await calendar.getByRole("button", { name: /previous month/i }).click();
+  await calendar.getByRole("button", { name: /September 1st, 2024/ }).click();
+  await expect(calendar.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await expect(byCategory.getByText("€5 total expenses")).toBeVisible();
+  await calendar.getByRole("button", { name: /September 15th, 2024/ }).click();
+  await calendar.getByRole("button", { name: "Apply" }).click();
+  const groceries = byCategory.getByRole("link", {
+    name: /Category export groceries/,
+  });
+  await expect(groceries.getByText("€145", { exact: true })).toBeVisible();
+
+  await rangePicker.click();
+  await calendar.getByRole("button", { name: /September 15th, 2024/ }).click();
+  await calendar.getByRole("button", { name: /next month/i }).click();
+  await calendar.getByRole("button", { name: /October 5th, 2024/ }).click();
+  await calendar.getByRole("button", { name: "Apply" }).click();
+  await expect(groceries.getByText("€30", { exact: true })).toBeVisible();
+  await groceries.click();
   await expect(
-    byCategory
-      .getByRole("link", { name: /Category export groceries/ })
-      .getByText("€185", { exact: true }),
+    page.getByRole("button", { name: "View September 16 expense" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "View October expense" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "View September opening expense" }),
+  ).toHaveCount(0);
 });
 
 test("creates and edits a reserve by clicking its card", async ({ page }) => {

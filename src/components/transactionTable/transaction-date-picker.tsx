@@ -12,7 +12,7 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 
 type Props = Pick<
   ComponentPropsWithoutRef<typeof Button>,
-  "id" | "aria-describedby" | "aria-invalid" | "className"
+  "id" | "aria-label" | "aria-describedby" | "aria-invalid" | "className"
 > & {
   calendarLabel: string;
   disabledDates?: Matcher;
@@ -21,11 +21,13 @@ type Props = Pick<
     | {
         mode: "single";
         value?: Date;
+        applyRange?: never;
         onChange: (date: Date | undefined) => void;
       }
     | {
         mode: "range";
         value?: DateRange;
+        applyRange?: boolean;
         onChange: (range: DateRange | undefined) => void;
       }
   );
@@ -36,7 +38,8 @@ export const TransactionDatePicker = forwardRef<HTMLButtonElement, Props>(
     ref,
   ) {
     const [open, setOpen] = useState(false);
-    const { mode, value, onChange, ...triggerProps } = props;
+    const [draft, setDraft] = useState<DateRange>();
+    const { mode, value, onChange, applyRange, ...triggerProps } = props;
     const from = mode === "single" ? value : value?.from;
     const to = mode === "range" ? value?.to : undefined;
     const text = from
@@ -44,12 +47,22 @@ export const TransactionDatePicker = forwardRef<HTMLButtonElement, Props>(
         ? dateFormatter.formatRange(from, to)
         : dateFormatter.format(from)
       : undefined;
+    const triggerLabel = triggerProps["aria-label"];
 
     return (
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen && mode === "range" && applyRange) setDraft(value);
+          setOpen(nextOpen);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             {...triggerProps}
+            aria-label={
+              triggerLabel && text ? `${triggerLabel}: ${text}` : triggerLabel
+            }
             ref={ref}
             type="button"
             variant="outline"
@@ -59,7 +72,7 @@ export const TransactionDatePicker = forwardRef<HTMLButtonElement, Props>(
               className,
             )}
           >
-            {text ?? "Pick a date"}
+            <span className="min-w-0 truncate">{text ?? "Pick a date"}</span>
             <CalendarIcon className="ml-auto size-4 opacity-50" />
           </Button>
         </PopoverTrigger>
@@ -82,11 +95,46 @@ export const TransactionDatePicker = forwardRef<HTMLButtonElement, Props>(
           ) : (
             <Calendar
               mode="range"
-              selected={value}
+              selected={applyRange ? draft : value}
               disabled={disabledDates}
               defaultMonth={defaultMonth ?? from}
-              onSelect={onChange}
+              onSelect={(range, day) => {
+                if (!applyRange) {
+                  onChange(range);
+                  return;
+                }
+
+                setDraft((current) => {
+                  if (!current?.from || current.to) return { from: day };
+                  return day < current.from
+                    ? { from: day, to: current.from }
+                    : { from: current.from, to: day };
+                });
+              }}
             />
+          )}
+          {mode === "range" && applyRange && (
+            <div className="flex items-center justify-between gap-2 border-t p-2 pl-3">
+              <span
+                className="text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                {draft?.from && !draft.to
+                  ? "Select an end date"
+                  : "Select a date range"}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!draft?.from || !draft.to}
+                onClick={() => {
+                  onChange(draft);
+                  setOpen(false);
+                }}
+              >
+                Apply
+              </Button>
+            </div>
           )}
           {mode === "single" && value && (
             <div className="border-t p-2 text-right">

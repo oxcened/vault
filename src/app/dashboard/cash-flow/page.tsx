@@ -2,8 +2,15 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { endOfMonth, format } from "date-fns";
+import {
+  endOfDay,
+  endOfMonth,
+  format,
+  startOfDay,
+  startOfMonth,
+} from "date-fns";
 import { type Prisma } from "@prisma/client";
+import type { DateRange } from "react-day-picker";
 import { ArrowUpRight, ChartNoAxesColumn, List } from "lucide-react";
 import {
   Area,
@@ -17,6 +24,7 @@ import {
 
 import { usePrivacy } from "~/components/privacy";
 import { CsvExportDialog } from "~/components/csv-export-dialog";
+import { TransactionDatePicker } from "~/components/transactionTable/transaction-date-picker";
 import { TransactionIcon } from "~/components/transactionTable/transaction-icon";
 import { Button } from "~/components/ui/button";
 import {
@@ -25,7 +33,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "~/components/ui/chart";
-import { MonthPicker } from "~/components/ui/month-picker";
 import { Percentage, RoundedCurrency } from "~/components/ui/number";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -38,6 +45,7 @@ import { formatComparisonMonth } from "~/utils/date";
 type Overview = RouterOutputs["cashFlow"]["getMonthlyCashFlow"];
 type Range = "6M" | "1Y" | "ALL";
 type CategoryType = "INCOME" | "EXPENSE";
+type CategoryRange = { from: Date; to: Date };
 
 const chartConfig = {
   cashFlow: { label: "Net cash flow", color: "var(--chart-3)" },
@@ -53,20 +61,23 @@ const compactCurrency = new Intl.NumberFormat(undefined, {
 });
 
 export default function CashFlowPage() {
-  const [categoryDate, setCategoryDate] = useState(() => {
+  const [categoryRange, setCategoryRange] = useState<CategoryRange>(() => {
     const now = new Date();
-    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+    return { from: startOfMonth(now), to: endOfMonth(now) };
   });
-  const monthStart = new Date(
-    categoryDate.getUTCFullYear(),
-    categoryDate.getUTCMonth(),
-    1,
-  );
   const { data, isPending, isPlaceholderData } =
     api.cashFlow.getMonthlyCashFlow.useQuery(
-      { categoryRange: { from: monthStart, to: endOfMonth(monthStart) } },
+      { categoryRange },
       { placeholderData: (previousData) => previousData },
     );
+
+  const handleCategoryRangeChange = (range: DateRange | undefined) => {
+    if (!range?.from || !range.to) return;
+    setCategoryRange({
+      from: startOfDay(new Date(range.from)),
+      to: endOfDay(new Date(range.to)),
+    });
+  };
 
   return (
     <main className="flex-1 bg-muted/35">
@@ -95,8 +106,8 @@ export default function CashFlowPage() {
           {data && (
             <CategoryCard
               categories={data.cashFlowByCategory}
-              date={categoryDate}
-              onDateChange={setCategoryDate}
+              range={categoryRange}
+              onRangeChange={handleCategoryRangeChange}
               isPending={isPlaceholderData}
             />
           )}
@@ -449,13 +460,13 @@ function CashFlowHistoryMetric({
 
 function CategoryCard({
   categories,
-  date,
-  onDateChange,
+  range,
+  onRangeChange,
   isPending,
 }: {
   categories: Overview["cashFlowByCategory"];
-  date: Date;
-  onDateChange: (date: Date) => void;
+  range: CategoryRange;
+  onRangeChange: (range: DateRange | undefined) => void;
   isPending: boolean;
 }) {
   const [type, setType] = useState<CategoryType>("EXPENSE");
@@ -483,11 +494,15 @@ function CategoryCard({
           )}
         </div>
         <div className="col-span-2 row-start-2 flex flex-wrap gap-2">
-          <MonthPicker
-            value={date}
-            maxMonth={new Date()}
-            className="h-8 w-auto flex-1 shadow-none sm:flex-none"
-            onChange={onDateChange}
+          <TransactionDatePicker
+            mode="range"
+            applyRange
+            aria-label="Category date range"
+            calendarLabel="Category date range calendar"
+            value={range}
+            disabledDates={{ after: endOfMonth(new Date()) }}
+            className="h-8 w-auto min-w-0 max-w-full flex-auto gap-2 shadow-none sm:flex-none"
+            onChange={onRangeChange}
           />
           <div
             role="group"
@@ -537,7 +552,15 @@ function CategoryCard({
             return (
               <li key={item.categoryId}>
                 <Link
-                  href={`/dashboard/transactions?type=${type}&month=${date.toISOString().slice(0, 7)}&categoryId=${item.categoryId}`}
+                  href={{
+                    pathname: "/dashboard/transactions",
+                    query: {
+                      type,
+                      categoryId: item.categoryId,
+                      from: format(range.from, "yyyy-MM-dd"),
+                      to: format(range.to, "yyyy-MM-dd"),
+                    },
+                  }}
                   className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-7"
                 >
                   <TransactionIcon
@@ -577,7 +600,7 @@ function CategoryCard({
         </ul>
       ) : (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-          No {amountKey} this month
+          No {amountKey} in this date range
         </p>
       )}
     </section>

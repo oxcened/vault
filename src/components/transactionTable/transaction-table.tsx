@@ -50,9 +50,22 @@ import { RecurringTransactionDialog } from "~/app/dashboard/transactions/Recurri
 import { useConfirmDelete } from "../confirm-delete-modal";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
-import { endOfMonth, isValid, parse, startOfMonth } from "date-fns";
+import {
+  endOfDay,
+  endOfMonth,
+  isValid,
+  parse,
+  parseISO,
+  startOfMonth,
+} from "date-fns";
 
 type View = "TRANSACTIONS" | "SCHEDULED";
+
+function readFilterDate(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = parseISO(value);
+  return isValid(date) ? date : undefined;
+}
 
 export function TransactionTable() {
   const searchParams = useSearchParams();
@@ -102,14 +115,19 @@ export function TransactionTable() {
       ? parse(requestedMonth, "yyyy-MM", new Date())
       : undefined;
     const requestedCategoryId = searchParams.get("categoryId");
+    const from = readFilterDate(searchParams.get("from"));
+    const to = readFilterDate(searchParams.get("to"));
+    const dateRange =
+      from && to && from <= to
+        ? { from, to: endOfDay(to) }
+        : month && isValid(month)
+          ? { from: startOfMonth(month), to: endOfMonth(month) }
+          : undefined;
 
     return {
       types,
       categories: requestedCategoryId ? [requestedCategoryId] : [],
-      dateRange:
-        month && isValid(month)
-          ? { from: startOfMonth(month), to: endOfMonth(month) }
-          : undefined,
+      dateRange,
     };
   });
 
