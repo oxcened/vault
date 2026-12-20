@@ -131,6 +131,7 @@ test("downloads every match using filters independent of the list", async ({
     ],
   });
 
+  await page.clock.setFixedTime(new Date(2024, 5, 20, 12));
   await page.goto("/dashboard/transactions?month=2024-07&type=INCOME");
   await page.getByRole("button", { name: /^Filters/ }).click();
   const listFilters = page.getByRole("dialog", { name: "Transaction filters" });
@@ -144,14 +145,27 @@ test("downloads every match using filters independent of the list", async ({
     page.getByRole("group", { name: "Expense", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("option", { name: "Close", exact: true }).click();
+  await listFilters.getByLabel("Date", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "July 2024", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await listFilters
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
 
   await page.getByRole("button", { name: "Export CSV", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export transactions" });
-  await dialog.getByLabel("From").fill("2024-06-01");
-  await dialog.getByLabel("To").fill("2024-06-30");
+  await dialog.getByLabel("From", { exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Start date calendar" })
+    .getByRole("button", { name: /June 1st, 2024/ })
+    .click();
+  await dialog.getByLabel("To", { exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "End date calendar" })
+    .getByRole("button", { name: /June 30th, 2024/ })
+    .click();
   await dialog.getByLabel("Description contains").fill("export match");
   await dialog.getByRole("combobox", { name: "Types", exact: true }).click();
   await page.getByRole("option", { name: "Expense, not selected" }).click();

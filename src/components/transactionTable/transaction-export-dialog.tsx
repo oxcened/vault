@@ -1,5 +1,5 @@
 import { TransactionType } from "@prisma/client";
-import { endOfDay, parseISO } from "date-fns";
+import { endOfDay, startOfDay } from "date-fns";
 import { Download, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { MultiSelect } from "../ui/multi-select";
 import { TransactionCategoryFilter } from "./transaction-category-filter";
+import { TransactionDatePicker } from "./transaction-date-picker";
 
 const typeOptions = Object.values(TransactionType).map((type) => ({
   value: type,
@@ -26,8 +27,8 @@ const typeOptions = Object.values(TransactionType).map((type) => ({
 
 export function TransactionExportDialog() {
   const [open, setOpen] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState<Date>();
+  const [to, setTo] = useState<Date>();
   const [types, setTypes] = useState<string[]>([]);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [downloadId, setDownloadId] = useState<string>();
@@ -61,8 +62,8 @@ export function TransactionExportDialog() {
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
-      setFrom("");
-      setTo("");
+      setFrom(undefined);
+      setTo(undefined);
       setTypes([]);
       setCategoryIds([]);
     }
@@ -79,8 +80,8 @@ export function TransactionExportDialog() {
       (byte) => byte.toString(16).padStart(2, "0"),
     ).join("");
     const params = new URLSearchParams({ downloadId: nextDownloadId });
-    if (from) params.set("from", parseISO(from).toISOString());
-    if (to) params.set("to", endOfDay(parseISO(to)).toISOString());
+    if (from) params.set("from", startOfDay(from).toISOString());
+    if (to) params.set("to", endOfDay(to).toISOString());
     for (const type of types) params.append("type", type);
     for (const categoryId of categoryIds)
       params.append("categoryId", categoryId);
@@ -137,23 +138,26 @@ export function TransactionExportDialog() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="export-from">From</Label>
-              <Input
+              <TransactionDatePicker
                 id="export-from"
-                type="date"
-                max={to || "9999-12-31"}
+                calendarLabel="Start date calendar"
+                mode="single"
                 value={from}
-                onChange={(event) => setFrom(event.target.value)}
+                defaultMonth={from ?? to}
+                disabledDates={to && { after: to }}
+                onChange={setFrom}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="export-to">To</Label>
-              <Input
+              <TransactionDatePicker
                 id="export-to"
-                type="date"
-                min={from || undefined}
-                max="9999-12-31"
+                calendarLabel="End date calendar"
+                mode="single"
                 value={to}
-                onChange={(event) => setTo(event.target.value)}
+                defaultMonth={to ?? from}
+                disabledDates={from && { before: from }}
+                onChange={setTo}
               />
             </div>
           </div>
