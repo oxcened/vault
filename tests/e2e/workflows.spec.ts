@@ -306,6 +306,109 @@ test("downloads every match using filters independent of the list", async ({
   ).toBeEnabled();
 });
 
+test("exports cash flow category totals for an independent date range", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const otherUser = await db.user.create({
+    data: { email: "category-export-other@example.invalid" },
+  });
+  const expense = await db.transactionCategory.create({
+    data: { name: "Category export groceries", type: "EXPENSE" },
+  });
+  const income = await db.transactionCategory.create({
+    data: { name: "Category export wages", type: "INCOME" },
+  });
+  const transfer = await db.transactionCategory.create({
+    data: { name: "Category export transfer", type: "TRANSFER" },
+  });
+  await db.exchangeRate.create({
+    data: {
+      baseCurrency: "USD",
+      quoteCurrency: "EUR",
+      rate: 0.8,
+      timestamp: new Date("2024-08-31T00:00:00Z"),
+    },
+  });
+  const transaction = {
+    createdById: userId,
+    categoryId: expense.id,
+    type: "EXPENSE",
+    status: "POSTED",
+    currency: "EUR",
+    description: "Category export fixture",
+    timestamp: new Date("2024-09-10T12:00:00Z"),
+  } as const;
+  await db.transaction.createMany({
+    data: [
+      {
+        ...transaction,
+        amount: 100,
+        timestamp: new Date("2024-08-31T22:00:00Z"),
+      },
+      { ...transaction, amount: 75, currency: "USD" },
+      {
+        ...transaction,
+        amount: -15,
+        timestamp: new Date("2024-09-15T21:59:59.999Z"),
+      },
+      { ...transaction, amount: 900, status: "PLANNED" },
+      { ...transaction, amount: 300, createdById: otherUser.id },
+      {
+        ...transaction,
+        amount: 40,
+        timestamp: new Date("2024-09-15T22:00:00Z"),
+      },
+      { ...transaction, amount: 250, type: "INCOME", categoryId: income.id },
+      { ...transaction, amount: 70, type: "TRANSFER", categoryId: transfer.id },
+    ],
+  });
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTimezoneOverride", {
+    timezoneId: "Europe/Rome",
+  });
+  await page.clock.setFixedTime(new Date("2024-10-20T12:00:00Z"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/cash-flow");
+  const byCategory = page.getByRole("region", { name: "By category" });
+  await expect(byCategory.getByText("No expenses this month")).toBeVisible();
+  await byCategory.getByRole("button", { name: "Export CSV" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export category totals" });
+  await dialog.getByLabel("From", { exact: true }).click();
+  const start = page.getByRole("dialog", { name: "Start date calendar" });
+  await start.getByRole("button", { name: /previous month/i }).click();
+  await start.getByRole("button", { name: /September 1st, 2024/ }).click();
+  await dialog.getByLabel("To", { exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "End date calendar" })
+    .getByRole("button", { name: /September 15th, 2024/ })
+    .click();
+
+  const downloadEvent = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download CSV" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("cash-flow-by-category.csv");
+  expect(
+    (await readFile(await download.path(), "utf8")).trim().split("\r\n"),
+  ).toEqual([
+    "Category,Income,Expenses,Currency",
+    '"Category export wages",250,0,EUR',
+    '"Category export groceries",0,145,EUR',
+  ]);
+  await expect(dialog).toBeHidden();
+
+  await byCategory.getByRole("button", { name: "October 2024" }).click();
+  await page.getByRole("button", { name: "Sep", exact: true }).click();
+  await expect(
+    byCategory
+      .getByRole("link", { name: /Category export groceries/ })
+      .getByText("€185", { exact: true }),
+  ).toBeVisible();
+});
+
 test("creates and edits a reserve by clicking its card", async ({ page }) => {
   await page.goto("/dashboard/reserves");
   await page.getByRole("button", { name: "Add reserve" }).first().click();

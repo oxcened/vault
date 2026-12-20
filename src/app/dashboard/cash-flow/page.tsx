@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { endOfMonth, format } from "date-fns";
 import { type Prisma } from "@prisma/client";
 import { ArrowUpRight, ChartNoAxesColumn, List } from "lucide-react";
 import {
@@ -16,6 +16,7 @@ import {
 } from "recharts";
 
 import { usePrivacy } from "~/components/privacy";
+import { CsvExportDialog } from "~/components/csv-export-dialog";
 import { TransactionIcon } from "~/components/transactionTable/transaction-icon";
 import { Button } from "~/components/ui/button";
 import {
@@ -32,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { APP_CURRENCY } from "~/constants";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { formatComparisonMonth, toMonthTimestamp } from "~/utils/date";
+import { formatComparisonMonth } from "~/utils/date";
 
 type Overview = RouterOutputs["cashFlow"]["getMonthlyCashFlow"];
 type Range = "6M" | "1Y" | "ALL";
@@ -52,12 +53,18 @@ const compactCurrency = new Intl.NumberFormat(undefined, {
 });
 
 export default function CashFlowPage() {
-  const [categoryDate, setCategoryDate] = useState(() =>
-    toMonthTimestamp(new Date()),
+  const [categoryDate, setCategoryDate] = useState(() => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+  });
+  const monthStart = new Date(
+    categoryDate.getUTCFullYear(),
+    categoryDate.getUTCMonth(),
+    1,
   );
   const { data, isPending, isPlaceholderData } =
     api.cashFlow.getMonthlyCashFlow.useQuery(
-      { categoryDate },
+      { categoryRange: { from: monthStart, to: endOfMonth(monthStart) } },
       { placeholderData: (previousData) => previousData },
     );
 
@@ -72,15 +79,7 @@ export default function CashFlowPage() {
           {isPending ? (
             <PageSkeleton />
           ) : data?.latestCashFlow ? (
-            <>
-              <CashFlowCard data={data} latest={data.latestCashFlow} />
-              <CategoryCard
-                categories={data.cashFlowByCategory}
-                date={categoryDate}
-                onDateChange={setCategoryDate}
-                isPending={isPlaceholderData}
-              />
-            </>
+            <CashFlowCard data={data} latest={data.latestCashFlow} />
           ) : (
             <section className="rounded-2xl border bg-card px-4 py-6 sm:px-7">
               <h1 className="text-sm font-medium text-muted-foreground">
@@ -92,6 +91,14 @@ export default function CashFlowPage() {
                   : "Couldn’t load your cash flow."}
               </p>
             </section>
+          )}
+          {data && (
+            <CategoryCard
+              categories={data.cashFlowByCategory}
+              date={categoryDate}
+              onDateChange={setCategoryDate}
+              isPending={isPlaceholderData}
+            />
           )}
         </div>
       </div>
@@ -464,8 +471,8 @@ function CategoryCard({
       aria-labelledby="cash-flow-category-heading"
       className="min-w-0 rounded-2xl border bg-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-7">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-3.5 sm:flex sm:flex-wrap sm:px-7">
+        <div className="min-w-0 flex-1">
           <h2 id="cash-flow-category-heading" className="text-sm font-semibold">
             By category
           </h2>
@@ -475,7 +482,7 @@ function CategoryCard({
             </p>
           )}
         </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+        <div className="col-span-2 row-start-2 flex flex-wrap gap-2">
           <MonthPicker
             value={date}
             maxMonth={new Date()}
@@ -505,6 +512,13 @@ function CategoryCard({
             ))}
           </div>
         </div>
+        <CsvExportDialog
+          title="Export category totals"
+          description="Choose a date range for income and expense totals, or leave both dates blank to include all history."
+          endpoint="/api/cash-flow/categories/export"
+          errorMessage="Could not export category totals. Try again."
+          triggerClassName="col-start-2 row-start-1 h-8 shadow-none"
+        />
       </div>
 
       {isPending ? (

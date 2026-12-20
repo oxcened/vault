@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { auth } from "~/server/auth";
 import { db } from "~/server/db";
+import { csvDownloadHeaders, csvText } from "~/server/utils/csv";
 
 const exportFilters = z
   .object({
@@ -25,14 +26,6 @@ const exportFilters = z
 const batchSize = 500;
 const csvHeader =
   "\uFEFFID,Timestamp (UTC),Description,Category,Type,Status,Amount,Currency\r\n";
-
-function csvText(value: string) {
-  // Spreadsheet apps may interpret user-entered text as a formula.
-  const safeValue = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(value)
-    ? "'" + value
-    : value;
-  return '"' + safeValue.replaceAll('"', '""') + '"';
-}
 
 async function* exportRows(where: Prisma.TransactionWhereInput) {
   let last: { timestamp: Date; id: string } | undefined;
@@ -125,22 +118,7 @@ export async function GET(request: Request) {
     },
   });
 
-  const headers = new Headers({
-    "Cache-Control": "private, no-store",
-    "Content-Disposition": 'attachment; filename="transactions.csv"',
-    "Content-Type": "text/csv; charset=utf-8",
+  return new Response(stream, {
+    headers: csvDownloadHeaders("transactions.csv", params.get("downloadId")),
   });
-  const downloadId = z
-    .string()
-    .regex(/^[a-f0-9]{32}$/)
-    .safeParse(params.get("downloadId"));
-  if (downloadId.success) {
-    // Let the page know the browser can start saving the streamed response.
-    headers.append(
-      "Set-Cookie",
-      `transaction-export-${downloadId.data}=ready; Path=/; Max-Age=120; SameSite=Strict`,
-    );
-  }
-
-  return new Response(stream, { headers });
 }

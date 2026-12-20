@@ -1,100 +1,24 @@
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { startOfMonth, endOfMonth } from "date-fns";
-import { Prisma, type PrismaClient } from "@prisma/client";
-import { DECIMAL_ZERO } from "~/utils/number";
+import { endOfMonth } from "date-fns";
 import { getPercentageDiff } from "~/server/utils/financial";
 import { z } from "zod";
 
-async function getCashFlowByCategory({
-  db,
-  userId,
-  date,
-}: {
-  db: Pick<PrismaClient, "transaction">;
-  userId: string;
-  date: Date;
-}) {
-  const startDate = startOfMonth(date);
-  const endDate = endOfMonth(date);
-
-  const transactions = await db.transaction.findMany({
-    where: {
-      createdById: userId,
-      timestamp: { gte: startDate, lte: endDate },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-    select: {
-      id: true,
-      amount: true,
-      currency: true,
-      createdById: true,
-      timestamp: true,
-      createdAt: true,
-      description: true,
-      type: true,
-      category: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-    },
-  });
-
-  const cashFlowByCategory: Record<
-    string,
-    {
-      categoryId: string;
-      category: string;
-      expenses: Prisma.Decimal;
-      income: Prisma.Decimal;
-      netFlow: Prisma.Decimal;
-    }
-  > = {};
-
-  for (const transaction of transactions) {
-    const categoryId = transaction.category.id;
-    const categoryName = transaction.category.name;
-
-    if (!cashFlowByCategory[categoryId]) {
-      cashFlowByCategory[categoryId] = {
-        categoryId,
-        category: categoryName,
-        expenses: DECIMAL_ZERO,
-        income: DECIMAL_ZERO,
-        netFlow: DECIMAL_ZERO,
-      };
-    }
-
-    if (transaction.type === "EXPENSE") {
-      cashFlowByCategory[categoryId].expenses = cashFlowByCategory[
-        categoryId
-      ].expenses.plus(transaction.amount);
-    } else if (transaction.type === "INCOME") {
-      cashFlowByCategory[categoryId].income = cashFlowByCategory[
-        categoryId
-      ].income.plus(transaction.amount);
-    }
-
-    cashFlowByCategory[categoryId].netFlow = cashFlowByCategory[
-      categoryId
-    ].netFlow.plus(
-      transaction.amount.mul(
-        new Prisma.Decimal(transaction.type === "EXPENSE" ? -1 : 1),
-      ),
-    );
-  }
-
-  return Object.values(cashFlowByCategory).toSorted((a, b) => {
-    return b.netFlow.abs().minus(a.netFlow.abs()).toNumber();
-  });
-}
+import { getCashFlowByCategory } from "~/server/services/cash-flow";
+import { toMonthTimestamp, toNextMonthTimestamp } from "~/utils/date";
 
 export const cashFlowRouter = createTRPCRouter({
   getMonthlyCashFlow: protectedProcedure
-    .input(z.object({ categoryDate: z.date().optional() }).optional())
+    .input(
+      z
+        .object({
+          categoryDate: z.date().optional(),
+          categoryRange: z
+            .object({ from: z.date(), to: z.date() })
+            .refine(({ from, to }) => from <= to)
+            .optional(),
+        })
+        .optional(),
+    )
     .query(async ({ ctx, input }) => {
       const cashFlowByMonth = await ctx.db.cashFlow.findMany({
         where: {
@@ -121,10 +45,14 @@ export const cashFlowRouter = createTRPCRouter({
 
       cashFlowByMonth.reverse();
 
+      const categoryMonth = toMonthTimestamp(input?.categoryDate ?? new Date());
       const cashFlowByCategory = await getCashFlowByCategory({
         db: ctx.db,
         userId: ctx.session.user.id,
-        date: input?.categoryDate ?? new Date(),
+        from: input?.categoryRange?.from ?? categoryMonth,
+        to:
+          input?.categoryRange?.to ??
+          new Date(toNextMonthTimestamp(categoryMonth).getTime() - 1),
       });
 
       return {
