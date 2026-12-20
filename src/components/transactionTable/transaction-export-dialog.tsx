@@ -80,8 +80,9 @@ export function TransactionExportDialog() {
       (byte) => byte.toString(16).padStart(2, "0"),
     ).join("");
     const params = new URLSearchParams({ downloadId: nextDownloadId });
-    if (from) params.set("from", startOfDay(from).toISOString());
-    if (to) params.set("to", endOfDay(to).toISOString());
+    // The calendar returns timezone-aware dates. Serialize the local day bounds in UTC.
+    if (from) params.set("from", startOfDay(new Date(from)).toISOString());
+    if (to) params.set("to", endOfDay(new Date(to)).toISOString());
     for (const type of types) params.append("type", type);
     for (const categoryId of categoryIds)
       params.append("categoryId", categoryId);

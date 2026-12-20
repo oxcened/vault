@@ -86,7 +86,7 @@ test("downloads every match using filters independent of the list", async ({
     status: "POSTED",
     amount: "12.345678901234567891",
     currency: "EUR",
-    timestamp: new Date("2024-06-15T12:00:00Z"),
+    timestamp: new Date("2024-11-30T23:00:00Z"),
   } as const;
   await db.transaction.createMany({
     data: [
@@ -115,12 +115,13 @@ test("downloads every match using filters independent of the list", async ({
       {
         ...transaction,
         description: "Export match outside date range",
-        timestamp: new Date("2024-07-01T12:00:00Z"),
+        timestamp: new Date("2024-12-15T23:00:00Z"),
       },
       {
         ...transaction,
         description: "Export match planned",
         status: "PLANNED",
+        timestamp: new Date("2024-12-15T22:59:59.999Z"),
       },
       {
         ...transaction,
@@ -131,8 +132,12 @@ test("downloads every match using filters independent of the list", async ({
     ],
   });
 
-  await page.clock.setFixedTime(new Date(2024, 5, 20, 12));
-  await page.goto("/dashboard/transactions?month=2024-07&type=INCOME");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTimezoneOverride", {
+    timezoneId: "Europe/Rome",
+  });
+  await page.clock.setFixedTime(new Date("2024-12-20T12:00:00Z"));
+  await page.goto("/dashboard/transactions?month=2025-01&type=INCOME");
   await page.getByRole("button", { name: /^Filters/ }).click();
   const listFilters = page.getByRole("dialog", { name: "Transaction filters" });
   await listFilters.getByRole("combobox").click();
@@ -147,7 +152,7 @@ test("downloads every match using filters independent of the list", async ({
   await page.getByRole("option", { name: "Close", exact: true }).click();
   await listFilters.getByLabel("Date", { exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "July 2024", exact: true }),
+    page.getByRole("button", { name: "January 2025", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await listFilters
@@ -159,12 +164,12 @@ test("downloads every match using filters independent of the list", async ({
   await dialog.getByLabel("From", { exact: true }).click();
   await page
     .getByRole("dialog", { name: "Start date calendar" })
-    .getByRole("button", { name: /June 1st, 2024/ })
+    .getByRole("button", { name: /December 1st, 2024/ })
     .click();
   await dialog.getByLabel("To", { exact: true }).click();
   await page
     .getByRole("dialog", { name: "End date calendar" })
-    .getByRole("button", { name: /June 30th, 2024/ })
+    .getByRole("button", { name: /December 15th, 2024/ })
     .click();
   await dialog.getByLabel("Description contains").fill("export match");
   await dialog.getByRole("combobox", { name: "Types", exact: true }).click();
