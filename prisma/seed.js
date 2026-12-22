@@ -35,9 +35,25 @@ async function findSeedUser() {
   );
 }
 
+/**
+ * @param {string} userId
+ * @param {(name: string) => import("@prisma/client").TransactionCategory} requireTransactionCategory
+ * @returns {import("@prisma/client").Prisma.RecurringTransactionCreateManyInput[]}
+ */
 function demoSchedules(userId, requireTransactionCategory) {
   const { MONTHLY, WEEKLY, ONCE } = RecurrenceFrequency;
   const { EXPENSE, INCOME, TRANSFER } = TransactionType;
+  /**
+   * @type {Array<[
+   *   description: string,
+   *   amount: number,
+   *   category: string,
+   *   type: import("@prisma/client").TransactionType,
+   *   days: number,
+   *   frequency: import("@prisma/client").RecurrenceFrequency,
+   *   isPaused?: boolean,
+   * ]>}
+   */
   const rows = [
     ["Rent", 1150, "Housing", EXPENSE, -2, MONTHLY],
     ["Phone bill", 24.9, "Other & Unexpected", EXPENSE, 0, MONTHLY],
