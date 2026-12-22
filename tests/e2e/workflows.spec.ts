@@ -185,6 +185,78 @@ test("reopens a scheduled transaction after pausing and resuming it", async ({
   ).toBeVisible();
 });
 
+test("groups upcoming transactions by date in a timeline", async ({ page }) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.transactionCategory.findUniqueOrThrow({
+    where: { name: "Housing" },
+  });
+  const schedule = {
+    createdById: userId,
+    categoryId: category.id,
+    type: "EXPENSE",
+    currency: "EUR",
+    amount: "32",
+    frequency: "MONTHLY",
+  } as const;
+  await db.recurringTransaction.createMany({
+    data: [
+      {
+        ...schedule,
+        description: "Internet",
+        nextDate: new Date(2030, 6, 12, 12),
+      },
+      { ...schedule, description: "Water", nextDate: new Date(2030, 5, 7, 17) },
+      { ...schedule, description: "Power", nextDate: new Date(2030, 5, 7, 9) },
+      {
+        ...schedule,
+        description: "Paused bill",
+        nextDate: new Date(2030, 5, 7, 9),
+        isPaused: true,
+      },
+    ],
+  });
+
+  await page.clock.setFixedTime(new Date(2030, 5, 6, 12));
+  await page.goto("/dashboard/transactions?view=scheduled");
+  const timeline = page.getByRole("list", { name: "Upcoming dates" });
+  const days = timeline.getByRole("listitem");
+  await expect(days).toHaveCount(2);
+  await expect(days.first().locator("time")).toHaveAttribute(
+    "datetime",
+    "2030-06-07",
+  );
+  await expect(
+    days.first().getByText("Tomorrow", { exact: true }),
+  ).toBeVisible();
+  await expect(days.first().getByRole("button")).toHaveText([
+    /Power.*Monthly/,
+    /Water.*Monthly/,
+  ]);
+  await expect(days.last().locator("time")).toHaveAttribute(
+    "datetime",
+    "2030-07-12",
+  );
+  await expect(
+    days.last().getByRole("button", { name: "View Internet schedule" }),
+  ).toBeVisible();
+  await expect(timeline.getByText("Paused bill", { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(timeline).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(320);
+  await days
+    .first()
+    .getByRole("button", { name: "View Power schedule" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Power" })).toBeVisible();
+});
+
 test("keeps transaction details and actions readable on a narrow screen", async ({
   page,
 }) => {

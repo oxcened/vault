@@ -1,7 +1,7 @@
 "use client";
 
 import type { RecurrenceFrequency } from "@prisma/client";
-import { differenceInCalendarDays, format } from "date-fns";
+import { differenceInCalendarDays, format, isSameYear } from "date-fns";
 import { CalendarClock } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { RecordScheduledTransactionDialog } from "~/app/dashboard/transactions/R
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 import type { RecurringTransactionInput } from "~/trpc/schemas/recurring-transaction";
+import { formatDate } from "~/utils/date";
 import { TransactionIcon } from "./transaction-icon";
 
 export type RecurringTransactionRow =
@@ -80,7 +81,8 @@ export function RecurringTransactionList() {
     );
   }
 
-  const endOfToday = new Date();
+  const today = new Date();
+  const endOfToday = new Date(today);
   endOfToday.setHours(23, 59, 59, 999);
   const due = schedules.filter(
     (schedule) => !schedule.isPaused && schedule.nextDate <= endOfToday,
@@ -104,6 +106,7 @@ export function RecurringTransactionList() {
         schedules={comingUp}
         onRecord={openReview}
         onChanged={refresh}
+        timelineStart={today}
       />
       <ScheduleSection
         title="Paused"
@@ -137,17 +140,22 @@ export function RecurringTransactionList() {
   );
 }
 
+type ScheduleListProps = {
+  schedules: RecurringTransactionRow[];
+  onRecord: (schedule: RecurringTransactionRow, trigger: HTMLElement) => void;
+  onChanged: () => void;
+};
+
 function ScheduleSection({
   title,
   schedules,
   onRecord,
   onChanged,
+  timelineStart,
   urgent = false,
-}: {
+}: ScheduleListProps & {
   title: string;
-  schedules: RecurringTransactionRow[];
-  onRecord: (schedule: RecurringTransactionRow, trigger: HTMLElement) => void;
-  onChanged: () => void;
+  timelineStart?: Date;
   urgent?: boolean;
 }) {
   if (schedules.length === 0) return null;
@@ -163,29 +171,110 @@ function ScheduleSection({
           {schedules.length}
         </Badge>
       </div>
-      <div>
-        {schedules.map((schedule) => (
-          <ScheduleRow
-            key={schedule.id}
-            schedule={schedule}
-            due={urgent}
-            onRecord={onRecord}
-            onChanged={onChanged}
-          />
-        ))}
-      </div>
+      {timelineStart ? (
+        <UpcomingTimeline
+          schedules={schedules}
+          today={timelineStart}
+          onRecord={onRecord}
+          onChanged={onChanged}
+        />
+      ) : (
+        <div>
+          {schedules.map((schedule) => (
+            <ScheduleRow
+              key={schedule.id}
+              schedule={schedule}
+              due={urgent}
+              onRecord={onRecord}
+              onChanged={onChanged}
+            />
+          ))}
+        </div>
+      )}
     </section>
+  );
+}
+
+function UpcomingTimeline({
+  schedules,
+  today,
+  onRecord,
+  onChanged,
+}: ScheduleListProps & { today: Date }) {
+  const days = new Map<
+    string,
+    { date: Date; schedules: RecurringTransactionRow[] }
+  >();
+  for (const schedule of schedules) {
+    const date = schedule.nextDate;
+    const key = format(date, "yyyy-MM-dd");
+    const day = days.get(key);
+    if (day) day.schedules.push(schedule);
+    else days.set(key, { date, schedules: [schedule] });
+  }
+
+  return (
+    <ol className="px-4 pb-4 pt-4 sm:px-5 sm:pb-5" aria-label="Upcoming dates">
+      {Array.from(days, ([key, day], index) => (
+        <li
+          key={key}
+          className="relative pb-4 pl-5 before:absolute before:-bottom-2 before:left-1 before:top-2 before:w-px before:bg-border last:pb-0 last:before:hidden sm:pl-6"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute left-0 top-1.5 size-[9px] rounded-full border",
+              index === 0
+                ? "border-primary bg-primary"
+                : "border-muted-foreground/60 bg-card",
+            )}
+          />
+          <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
+            <time dateTime={key}>
+              {formatDate({
+                date: day.date,
+                options: {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  year: isSameYear(day.date, today) ? undefined : "numeric",
+                },
+              })}
+            </time>
+            {differenceInCalendarDays(day.date, today) === 1 && (
+              <span className="text-xs font-normal text-muted-foreground">
+                Tomorrow
+              </span>
+            )}
+          </h3>
+          <div className="mt-2 overflow-hidden rounded-xl border bg-muted/20">
+            {day.schedules.map((schedule) => (
+              <ScheduleRow
+                key={schedule.id}
+                schedule={schedule}
+                due={false}
+                showDate={false}
+                onRecord={onRecord}
+                onChanged={onChanged}
+              />
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function ScheduleRow({
   schedule,
   due,
+  showDate = true,
   onRecord,
   onChanged,
 }: {
   schedule: RecurringTransactionRow;
   due: boolean;
+  showDate?: boolean;
   onRecord: (schedule: RecurringTransactionRow, trigger: HTMLElement) => void;
   onChanged: () => void;
 }) {
@@ -238,6 +327,7 @@ function ScheduleRow({
       : daysUntil === 0
         ? "Due today"
         : `Next ${format(schedule.nextDate, "d MMM")}`;
+  const recurrenceLabel = formatRecurrence(schedule);
 
   return (
     <>
@@ -245,6 +335,7 @@ function ScheduleRow({
         className={cn(
           "flex items-center border-b pr-4 last:border-b-0 sm:pr-5",
           schedule.isPaused && "opacity-60",
+          !showDate && "pr-3 sm:pr-4",
         )}
       >
         <button
@@ -252,7 +343,10 @@ function ScheduleRow({
           type="button"
           aria-label={`View ${schedule.description} schedule`}
           onClick={() => setDetailOpen(true)}
-          className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-4 text-left outline-none hover:bg-muted/40 focus-visible:bg-muted/50 sm:gap-3 sm:pl-5"
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2 py-3 pl-4 text-left outline-none hover:bg-muted/40 focus-visible:bg-muted/50 sm:gap-3 sm:pl-5",
+            !showDate && "py-2.5 pl-3 sm:pl-4",
+          )}
         >
           <TransactionIcon
             category={schedule.category.name}
@@ -265,7 +359,7 @@ function ScheduleRow({
               {schedule.description}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {dateLabel} · {formatRecurrence(schedule)}
+              {showDate ? `${dateLabel} · ${recurrenceLabel}` : recurrenceLabel}
             </p>
           </div>
           <Currency
@@ -309,7 +403,7 @@ function ScheduleRow({
           setEditing(true);
         }}
         due={due}
-        recurrenceLabel={formatRecurrence(schedule)}
+        recurrenceLabel={recurrenceLabel}
         onRecord={() => {
           setDetailOpen(false);
           if (detailTrigger.current) onRecord(schedule, detailTrigger.current);
