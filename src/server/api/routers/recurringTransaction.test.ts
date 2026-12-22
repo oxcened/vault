@@ -19,18 +19,32 @@ const schedule = {
   nextDate: new Date("2024-01-31T12:00:00Z"),
   frequency: RecurrenceFrequency.MONTHLY as RecurrenceFrequency,
   interval: 1,
+  updatedAt: new Date("2024-01-01T12:00:00Z"),
+  isPaused: false,
 };
 function setup(overrides: Partial<typeof schedule> = {}) {
   const current = { ...schedule, ...overrides };
   const findFirstOrThrow = vi.fn().mockResolvedValue(current);
+  const findFirst = vi.fn().mockResolvedValue(current);
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const update = vi.fn().mockResolvedValue({});
   const remove = vi.fn().mockResolvedValue({});
-  const create = vi.fn(async ({ data }: { data: { timestamp: Date } }) => ({
-    id: "transaction-1",
-    timestamp: data.timestamp,
-  }));
+  const create = vi.fn(
+    async ({ data }: { data: { timestamp: Date; amount: unknown } }) => ({
+      id: "transaction-1",
+      timestamp: data.timestamp,
+    }),
+  );
   const tx = {
-    recurringTransaction: { findFirstOrThrow, update, delete: remove },
+    recurringTransaction: {
+      findFirst,
+      findFirstOrThrow,
+      update,
+      updateMany,
+      deleteMany,
+      delete: remove,
+    },
     transaction: { create },
   };
   const db = {
@@ -51,6 +65,8 @@ function setup(overrides: Partial<typeof schedule> = {}) {
     update,
     remove,
     create,
+    updateMany,
+    deleteMany,
   };
 }
 beforeEach(() => emit.mockClear());
@@ -76,17 +92,19 @@ describe("scheduled transactions", () => {
     expect(update).not.toHaveBeenCalled();
   });
   it("posts a due transaction on its scheduled date and advances it", async () => {
-    const { caller, create, update } = setup();
+    const { caller, create, updateMany } = setup();
     await caller.post({ id: schedule.id });
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        timestamp: schedule.nextDate,
-        status: "POSTED",
-        createdById: owner,
-      }),
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      timestamp: schedule.nextDate,
+      status: "POSTED",
+      createdById: owner,
     });
-    expect(update).toHaveBeenCalledWith({
-      where: { id: schedule.id },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: schedule.id,
+        updatedAt: schedule.updatedAt,
+        nextDate: schedule.nextDate,
+      },
       data: { nextDate: new Date("2024-02-29T12:00:00Z") },
     });
     expect(emit).toHaveBeenCalledWith("transaction:updated", {
@@ -95,20 +113,74 @@ describe("scheduled transactions", () => {
     });
   });
   it("posts and removes a one-time schedule", async () => {
-    const { caller, remove, update } = setup({
+    const { caller, deleteMany, updateMany } = setup({
       frequency: RecurrenceFrequency.ONCE,
     });
     await caller.post({ id: schedule.id });
-    expect(remove).toHaveBeenCalledWith({ where: { id: schedule.id } });
-    expect(update).not.toHaveBeenCalled();
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: {
+        id: schedule.id,
+        updatedAt: schedule.updatedAt,
+        nextDate: schedule.nextDate,
+      },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
   });
   it("does not advance or emit when transaction creation fails", async () => {
-    const { caller, create, update } = setup();
+    const { caller, create, updateMany } = setup();
     create.mockRejectedValue(new Error("write failed"));
     await expect(caller.post({ id: schedule.id })).rejects.toThrow(
       "write failed",
     );
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+  it("records the reviewed amount and date while advancing from the scheduled date", async () => {
+    const { caller, create, updateMany } = setup();
+    const timestamp = new Date("2024-02-02T12:00:00Z");
+    await caller.post({
+      id: schedule.id,
+      expectedUpdatedAt: schedule.updatedAt,
+      expectedNextDate: schedule.nextDate,
+      amount: "1024.95",
+      timestamp,
+    });
+    expect(create.mock.calls[0]?.[0].data.timestamp).toEqual(timestamp);
+    expect(String(create.mock.calls[0]?.[0].data.amount)).toBe("1024.95");
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: schedule.id,
+        updatedAt: schedule.updatedAt,
+        nextDate: schedule.nextDate,
+      },
+      data: { nextDate: new Date("2024-02-29T12:00:00Z") },
+    });
+    expect(emit).toHaveBeenCalledWith("transaction:updated", {
+      userId: owner,
+      timestamp,
+    });
+  });
+
+  it("rejects a review for an occurrence already advanced by another request", async () => {
+    const { caller, create } = setup({
+      nextDate: new Date("2024-02-29T12:00:00Z"),
+    });
+    await expect(
+      caller.post({
+        id: schedule.id,
+        expectedUpdatedAt: schedule.updatedAt,
+        expectedNextDate: schedule.nextDate,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a concurrent schedule change during the recording transaction", async () => {
+    const { caller, updateMany } = setup();
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(caller.post({ id: schedule.id })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
     expect(emit).not.toHaveBeenCalled();
   });
 });

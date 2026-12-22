@@ -58,6 +58,133 @@ test("creates a transaction through the dashboard", async ({ page }) => {
   await expect(page.getByText("Browser test lunch").first()).toBeVisible();
 });
 
+test("reviews and records a scheduled occurrence across screen sizes", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.transactionCategory.findUniqueOrThrow({
+    where: { name: "Housing" },
+  });
+  const description = "Scheduled electricity";
+  const nextDate = new Date("2024-01-31T12:00:00Z");
+  const schedule = await db.recurringTransaction.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      description,
+      type: "EXPENSE",
+      currency: "EUR",
+      amount: "64.20",
+      nextDate,
+      frequency: "MONTHLY",
+    },
+  });
+
+  await page.goto("/dashboard/transactions?view=scheduled");
+  await expect(
+    page.getByRole("heading", { name: "Due to record" }),
+  ).toBeVisible();
+  const record = page.getByRole("button", { name: `Record ${description}` });
+  const review = page.getByRole("dialog", {
+    name: "Record scheduled transaction",
+  });
+  await record.click();
+  await expect(review.getByText("29 Feb 2024")).toBeVisible();
+  await review.getByRole("button", { name: "Cancel" }).click();
+  await expect(record).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page
+    .getByRole("button", { name: `View ${description} schedule` })
+    .click();
+  const detail = page.getByRole("dialog", { name: description });
+  await detail.getByRole("button", { name: "More" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Skip occurrence" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await detail.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(review.getByText("29 Feb 2024")).toBeVisible();
+  await expect(review).toHaveCSS("bottom", "0px");
+  await review.getByRole("button", { name: "Cancel" }).click();
+  await expect(review).toBeHidden();
+
+  await record.click();
+  const amount = review.getByLabel("Amount");
+  await amount.click();
+  await amount.fill("71.25");
+  await review.getByRole("button", { name: "Transaction date" }).click();
+  await page.getByRole("button", { name: /January 30/ }).click();
+  await expect(amount).toHaveValue("71.25");
+  await review.getByRole("button", { name: "Record transaction" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByText("Transaction recorded.")).toBeVisible();
+
+  const recorded = await db.transaction.findFirstOrThrow({
+    where: { createdById: userId, description },
+  });
+  expect(recorded.amount.toFixed(2)).toBe("71.25");
+  expect(recorded.timestamp).toEqual(new Date(2024, 0, 30));
+  const updated = await db.recurringTransaction.findUniqueOrThrow({
+    where: { id: schedule.id },
+  });
+  expect(updated.amount.toFixed(2)).toBe("64.20");
+  expect(updated.nextDate).toEqual(new Date("2024-02-29T12:00:00Z"));
+});
+
+test("reopens a scheduled transaction after pausing and resuming it", async ({
+  page,
+}) => {
+  const { userId } = await db.session.findUniqueOrThrow({
+    where: { sessionToken: token },
+  });
+  const category = await db.transactionCategory.findUniqueOrThrow({
+    where: { name: "Housing" },
+  });
+  const description = "Scheduled rent";
+  await db.recurringTransaction.create({
+    data: {
+      createdById: userId,
+      categoryId: category.id,
+      description,
+      type: "EXPENSE",
+      currency: "EUR",
+      amount: "650",
+      nextDate: new Date("2024-01-31T12:00:00Z"),
+      frequency: "MONTHLY",
+    },
+  });
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/dashboard/transactions?view=scheduled");
+  const row = page.getByRole("button", {
+    name: `View ${description} schedule`,
+  });
+  const detail = page.getByRole("dialog", { name: description });
+  const more = detail.getByRole("button", { name: "More", exact: true });
+  await row.click();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+  await row.click({ timeout: 5000 });
+  await expect(detail.getByText("Paused", { exact: true })).toBeVisible();
+  await expect(
+    detail.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+
+  await more.click();
+  await page.getByRole("menuitem", { name: "Resume", exact: true }).click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Paused" })).toBeHidden();
+  await row.click({ timeout: 5000 });
+  await expect(
+    detail.getByRole("button", { name: "Record", exact: true }),
+  ).toBeVisible();
+});
+
 test("keeps transaction details and actions readable on a narrow screen", async ({
   page,
 }) => {

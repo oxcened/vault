@@ -1,5 +1,6 @@
 import { addDays, addMonths, addWeeks, addYears } from "date-fns";
-import { RecurrenceFrequency, TransactionStatus } from "@prisma/client";
+import { Prisma, RecurrenceFrequency, TransactionStatus } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { appEmitter } from "~/server/eventBus";
@@ -7,6 +8,7 @@ import {
   recurringTransactionSchema,
   updateRecurringTransactionSchema,
 } from "~/trpc/schemas/recurring-transaction";
+import { getCurrencyFractionDigits } from "~/utils/currency";
 
 function getNextDate(
   date: Date,
@@ -30,13 +32,24 @@ function getNextDate(
 const ownedScheduleInput = z.object({ id: z.string() });
 
 export const recurringTransactionRouter = createTRPCRouter({
-  getAll: protectedProcedure.query(({ ctx }) =>
-    ctx.db.recurringTransaction.findMany({
+  getAll: protectedProcedure.query(async ({ ctx }) => {
+    const schedules = await ctx.db.recurringTransaction.findMany({
       where: { createdById: ctx.session.user.id },
       orderBy: [{ isPaused: "asc" }, { nextDate: "asc" }],
       include: { category: { select: { name: true } } },
-    }),
-  ),
+    });
+    return schedules.map((schedule) => ({
+      ...schedule,
+      followingDate:
+        schedule.frequency === RecurrenceFrequency.ONCE
+          ? null
+          : getNextDate(
+              schedule.nextDate,
+              schedule.frequency,
+              schedule.interval,
+            ),
+    }));
+  }),
 
   create: protectedProcedure
     .input(recurringTransactionSchema)
@@ -105,42 +118,106 @@ export const recurringTransactionRouter = createTRPCRouter({
     }),
 
   post: protectedProcedure
-    .input(ownedScheduleInput.extend({ recordNow: z.boolean().default(false) }))
+    .input(
+      ownedScheduleInput.extend({
+        recordNow: z.boolean().default(false),
+        expectedUpdatedAt: z.date().optional(),
+        expectedNextDate: z.date().optional(),
+        timestamp: z.date().optional(),
+        amount: z
+          .string()
+          .regex(/^-?(?:\d{1,20}(?:\.\d{0,18})?|\.\d{1,18})$/)
+          .optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.$transaction(async (tx) => {
-        const schedule = await tx.recurringTransaction.findFirstOrThrow({
+        const schedule = await tx.recurringTransaction.findFirst({
           where: { id: input.id, createdById: ctx.session.user.id },
         });
+        if (!schedule) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "This schedule is no longer available.",
+          });
+        }
         const now = new Date();
+        const changed = () =>
+          new TRPCError({
+            code: "CONFLICT",
+            message:
+              "This schedule has changed. Close this review and open it again.",
+          });
+        if (
+          (input.expectedUpdatedAt &&
+            input.expectedUpdatedAt.getTime() !==
+              schedule.updatedAt.getTime()) ||
+          (input.expectedNextDate &&
+            input.expectedNextDate.getTime() !== schedule.nextDate.getTime())
+        ) {
+          throw changed();
+        }
+        if (schedule.isPaused) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Resume this schedule before recording it.",
+          });
+        }
+        if (input.timestamp && input.timestamp > now) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Choose today or an earlier date.",
+          });
+        }
+        const amount =
+          input.amount === undefined
+            ? schedule.amount
+            : new Prisma.Decimal(input.amount);
+        if (
+          input.amount !== undefined &&
+          amount.decimalPlaces() > getCurrencyFractionDigits(schedule.currency)
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "The amount exceeds the precision supported by this currency.",
+          });
+        }
         const transaction = await tx.transaction.create({
           data: {
             description: schedule.description,
-            amount: schedule.amount,
+            amount,
             currency: schedule.currency,
             type: schedule.type,
             categoryId: schedule.categoryId,
             timestamp:
-              input.recordNow || schedule.nextDate > now
+              input.timestamp ??
+              (input.recordNow || schedule.nextDate > now
                 ? now
-                : schedule.nextDate,
+                : schedule.nextDate),
             status: TransactionStatus.POSTED,
             createdById: ctx.session.user.id,
           },
         });
-        if (schedule.frequency === RecurrenceFrequency.ONCE) {
-          await tx.recurringTransaction.delete({ where: { id: schedule.id } });
-        } else {
-          await tx.recurringTransaction.update({
-            where: { id: schedule.id },
-            data: {
-              nextDate: getNextDate(
-                schedule.nextDate,
-                schedule.frequency,
-                schedule.interval,
-              ),
-            },
-          });
-        }
+        const where = {
+          id: schedule.id,
+          updatedAt: schedule.updatedAt,
+          nextDate: schedule.nextDate,
+        };
+        const { count } =
+          schedule.frequency === RecurrenceFrequency.ONCE
+            ? await tx.recurringTransaction.deleteMany({ where })
+            : await tx.recurringTransaction.updateMany({
+                where,
+                data: {
+                  nextDate: getNextDate(
+                    schedule.nextDate,
+                    schedule.frequency,
+                    schedule.interval,
+                  ),
+                },
+              });
+        if (count !== 1) throw changed();
         return transaction;
       });
 
