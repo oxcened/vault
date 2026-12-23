@@ -293,31 +293,8 @@ function ScheduleRow({
   const displayAmount = schedule.amount.mul(
     schedule.type === "EXPENSE" ? -1 : 1,
   );
-  const daysUntil = differenceInCalendarDays(
-    schedule.nextDate,
-    timelineStart ?? new Date(),
-  );
-  const dateLabel = schedule.isPaused
-    ? `Next ${format(schedule.nextDate, "d MMM")}`
-    : daysUntil < 0
-      ? `${Math.abs(daysUntil)} day${Math.abs(daysUntil) === 1 ? "" : "s"} overdue`
-      : daysUntil === 0
-        ? "Due today"
-        : `Next ${format(schedule.nextDate, "d MMM")}`;
+  const dateLabel = formatScheduleDateLabel(schedule, timelineStart);
   const recurrenceLabel = formatRecurrence(schedule);
-  const upcomingDate = timelineStart
-    ? formatDate({
-        date: schedule.nextDate,
-        options: {
-          weekday: daysUntil === 1 ? undefined : "short",
-          day: "numeric",
-          month: "short",
-          year: isSameYear(schedule.nextDate, timelineStart)
-            ? undefined
-            : "numeric",
-        },
-      })
-    : undefined;
 
   return (
     <>
@@ -350,18 +327,14 @@ function ScheduleRow({
             </p>
             <p className="truncate text-xs text-muted-foreground">
               {timelineStart ? (
-                <>
-                  <time dateTime={format(schedule.nextDate, "yyyy-MM-dd")}>
-                    {daysUntil === 1
-                      ? `Tomorrow, ${upcomingDate}`
-                      : upcomingDate}
-                  </time>
-                  {" · "}
-                  {recurrenceLabel}
-                </>
+                <time dateTime={format(schedule.nextDate, "yyyy-MM-dd")}>
+                  {dateLabel}
+                </time>
               ) : (
-                `${dateLabel} · ${recurrenceLabel}`
+                dateLabel
               )}
+              {" · "}
+              {recurrenceLabel}
             </p>
           </div>
           <Currency
@@ -428,6 +401,45 @@ function ScheduleRow({
       />
     </>
   );
+}
+
+function formatScheduleDateLabel(
+  schedule: RecurringTransactionRow,
+  timelineStart?: Date,
+) {
+  const daysUntil = differenceInCalendarDays(
+    schedule.nextDate,
+    timelineStart ?? new Date(),
+  );
+
+  if (timelineStart) {
+    const date = formatDate({
+      date: schedule.nextDate,
+      options: {
+        weekday: daysUntil === 1 ? undefined : "short",
+        day: "numeric",
+        month: "short",
+        year: isSameYear(schedule.nextDate, timelineStart)
+          ? undefined
+          : "numeric",
+      },
+    });
+
+    if (daysUntil === 1) return `Tomorrow, ${date}`;
+    return date;
+  }
+
+  if (schedule.isPaused) return `Next ${format(schedule.nextDate, "d MMM")}`;
+
+  if (daysUntil < 0) {
+    const overdueDays = Math.abs(daysUntil);
+    const unit = overdueDays === 1 ? "day" : "days";
+    return `${overdueDays} ${unit} overdue`;
+  }
+
+  if (daysUntil === 0) return "Due today";
+
+  return `Next ${format(schedule.nextDate, "d MMM")}`;
 }
 
 function formatRecurrence(schedule: RecurringTransactionRow) {

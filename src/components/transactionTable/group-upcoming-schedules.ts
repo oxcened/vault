@@ -14,30 +14,33 @@ export function groupUpcomingSchedules<T extends UpcomingSchedule>(
   const nextMonth = new Date(year, month + 1, 1);
   const monthAfterNext = new Date(year, month + 2, 1);
 
-  const groups = [
-    { label: "This week", schedules: [] as T[] },
-    { label: "Next week", schedules: [] as T[] },
-    { label: "Later this month", schedules: [] as T[] },
-    { label: "Next month", schedules: [] as T[] },
-    { label: "Later", schedules: [] as T[] },
-  ];
+  const groups = {
+    "This week": [] as T[],
+    "Next week": [] as T[],
+    "Later this month": [] as T[],
+    "Next month": [] as T[],
+    Later: [] as T[],
+  };
 
   for (const schedule of [...schedules].sort(
     (a, b) => +a.nextDate - +b.nextDate,
   )) {
     const date = schedule.nextDate;
-    const label =
-      date < nextWeek
-        ? "This week"
-        : date < weekAfterNext
-          ? "Next week"
-          : date < nextMonth
-            ? "Later this month"
-            : date < monthAfterNext
-              ? "Next month"
-              : "Later";
-    groups.find((group) => group.label === label)?.schedules.push(schedule);
+
+    if (date < nextWeek) {
+      groups["This week"].push(schedule);
+    } else if (date < weekAfterNext) {
+      groups["Next week"].push(schedule);
+    } else if (date < nextMonth) {
+      groups["Later this month"].push(schedule);
+    } else if (date < monthAfterNext) {
+      groups["Next month"].push(schedule);
+    } else {
+      groups.Later.push(schedule);
+    }
   }
 
-  return groups.filter((group) => group.schedules.length > 0);
+  return Object.entries(groups)
+    .filter(([, schedules]) => schedules.length > 0)
+    .map(([label, schedules]) => ({ label, schedules }));
 }
