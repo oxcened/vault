@@ -1,21 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "~/trpc/react";
 import NetWorthHoldings, {
   type Holding,
 } from "~/components/holdings/net-worth-holdings";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
+import EditDebtDialog from "../EditDebtDialog";
 
 export default function ArchivedDebtsPage() {
-  const router = useRouter();
   const [date] = useState(() => new Date());
   const { data = [], isPending } = api.netWorthDebt.getAll.useQuery({
     date,
   });
   const utils = api.useUtils();
+  const [editingDebt, setEditingDebt] = useState<Holding>();
   const { confirm, modal } = useConfirmDelete();
 
   function refresh() {
@@ -57,9 +57,7 @@ export default function ArchivedDebtsPage() {
         holdingLabelPlural="Debts"
         type="debt"
         archivedOnly
-        onEditHolding={(holding) =>
-          router.push(`/dashboard/debts/${holding.id}`)
-        }
+        onEditHolding={setEditingDebt}
         onDeleteHolding={(holding) =>
           confirm({
             itemType: "debt",
@@ -71,6 +69,13 @@ export default function ArchivedDebtsPage() {
           restoreDebt({ id: holding.id, archivedAt: null })
         }
         getHoldingDetailUrl={(holding) => `/dashboard/debts/${holding.id}`}
+      />
+      <EditDebtDialog
+        key={editingDebt?.id}
+        debt={editingDebt}
+        isOpen={!!editingDebt}
+        onOpenChange={(open) => !open && setEditingDebt(undefined)}
+        onSuccess={refresh}
       />
       {modal}
     </>

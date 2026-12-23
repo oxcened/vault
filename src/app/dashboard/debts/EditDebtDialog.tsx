@@ -47,7 +47,7 @@ type EditDebtDialogProps = {
     id: string;
     name: string;
     brandId?: string | null;
-    categoryId: string;
+    categoryId: string | null;
     currency: string;
   } | null;
   isOpen: boolean;

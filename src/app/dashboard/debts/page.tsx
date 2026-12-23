@@ -10,7 +10,7 @@ import NetWorthHoldings, {
   type Holding,
 } from "~/components/holdings/net-worth-holdings";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
-import { useRouter } from "next/navigation";
+import EditDebtDialog from "./EditDebtDialog";
 
 export default function DebtsPage() {
   const [date, setDate] = useState(() => toMonthTimestamp(new Date()));
@@ -52,6 +52,7 @@ export default function DebtsPage() {
   const utils = api.useUtils();
 
   const [newDialog, setNewDialog] = useState(false);
+  const [editingDebt, setEditingDebt] = useState<Holding>();
 
   function handleDebtSuccess() {
     void utils.netWorthDebt.getAll.invalidate();
@@ -72,10 +73,7 @@ export default function DebtsPage() {
   }));
 
   const { confirm, modal } = useConfirmDelete();
-  const router = useRouter();
 
-  const handleEdit = (holding: Holding) =>
-    router.push(`/dashboard/debts/${holding.id}`);
   const handleDelete = (holding: Holding) => {
     confirm({
       itemType: "debt",
@@ -108,7 +106,7 @@ export default function DebtsPage() {
         previousMonth={previousMonth}
         previousTotal={previousTotal}
         onNewHolding={() => setNewDialog(true)}
-        onEditHolding={handleEdit}
+        onEditHolding={setEditingDebt}
         onDeleteHolding={handleDelete}
         onArchiveHolding={handleArchive}
         getHoldingDetailUrl={(holding) => `/dashboard/debts/${holding.id}`}
@@ -118,6 +116,14 @@ export default function DebtsPage() {
         key={String(newDialog)}
         isOpen={newDialog}
         onOpenChange={setNewDialog}
+        onSuccess={handleDebtSuccess}
+      />
+
+      <EditDebtDialog
+        key={editingDebt?.id}
+        debt={editingDebt}
+        isOpen={!!editingDebt}
+        onOpenChange={(open) => !open && setEditingDebt(undefined)}
         onSuccess={handleDebtSuccess}
       />
 
