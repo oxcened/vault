@@ -407,16 +407,11 @@ function formatScheduleDateLabel(
   schedule: RecurringTransactionRow,
   timelineStart?: Date,
 ) {
-  const daysUntil = differenceInCalendarDays(
-    schedule.nextDate,
-    timelineStart ?? new Date(),
-  );
-
   if (timelineStart) {
-    const date = formatDate({
+    return formatDate({
       date: schedule.nextDate,
       options: {
-        weekday: daysUntil === 1 ? undefined : "short",
+        weekday: "short",
         day: "numeric",
         month: "short",
         year: isSameYear(schedule.nextDate, timelineStart)
@@ -424,12 +419,11 @@ function formatScheduleDateLabel(
           : "numeric",
       },
     });
-
-    if (daysUntil === 1) return `Tomorrow, ${date}`;
-    return date;
   }
 
   if (schedule.isPaused) return `Next ${format(schedule.nextDate, "d MMM")}`;
+
+  const daysUntil = differenceInCalendarDays(schedule.nextDate, new Date());
 
   if (daysUntil < 0) {
     const overdueDays = Math.abs(daysUntil);
