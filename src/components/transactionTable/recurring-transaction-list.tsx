@@ -17,6 +17,7 @@ import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 import type { RecurringTransactionInput } from "~/trpc/schemas/recurring-transaction";
 import { formatDate } from "~/utils/date";
+import { groupUpcomingSchedules } from "./group-upcoming-schedules";
 import { TransactionIcon } from "./transaction-icon";
 
 export type RecurringTransactionRow =
@@ -201,23 +202,13 @@ function UpcomingTimeline({
   onRecord,
   onChanged,
 }: ScheduleListProps & { today: Date }) {
-  const days = new Map<
-    string,
-    { date: Date; schedules: RecurringTransactionRow[] }
-  >();
-  for (const schedule of schedules) {
-    const date = schedule.nextDate;
-    const key = format(date, "yyyy-MM-dd");
-    const day = days.get(key);
-    if (day) day.schedules.push(schedule);
-    else days.set(key, { date, schedules: [schedule] });
-  }
+  const groups = groupUpcomingSchedules(schedules, today);
 
   return (
-    <ol className="px-4 pb-4 pt-4 sm:px-5 sm:pb-5" aria-label="Upcoming dates">
-      {Array.from(days, ([key, day], index) => (
+    <ol className="px-4 pb-4 pt-4 sm:px-5 sm:pb-5" aria-label="Upcoming periods">
+      {groups.map(({ label, schedules }, index) => (
         <li
-          key={key}
+          key={label}
           className="relative pb-4 pl-5 before:absolute before:-bottom-2 before:left-1 before:top-2 before:w-px before:bg-border last:pb-0 last:before:hidden sm:pl-6"
         >
           <span
@@ -229,31 +220,14 @@ function UpcomingTimeline({
                 : "border-muted-foreground/60 bg-card",
             )}
           />
-          <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
-            <time dateTime={key}>
-              {formatDate({
-                date: day.date,
-                options: {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  year: isSameYear(day.date, today) ? undefined : "numeric",
-                },
-              })}
-            </time>
-            {differenceInCalendarDays(day.date, today) === 1 && (
-              <span className="text-xs font-normal text-muted-foreground">
-                Tomorrow
-              </span>
-            )}
-          </h3>
+          <h3 className="text-sm font-medium">{label}</h3>
           <div className="mt-2 overflow-hidden rounded-xl border bg-muted/20">
-            {day.schedules.map((schedule) => (
+            {schedules.map((schedule) => (
               <ScheduleRow
                 key={schedule.id}
                 schedule={schedule}
                 due={false}
-                showDate={false}
+                timelineStart={today}
                 onRecord={onRecord}
                 onChanged={onChanged}
               />
@@ -268,13 +242,13 @@ function UpcomingTimeline({
 function ScheduleRow({
   schedule,
   due,
-  showDate = true,
+  timelineStart,
   onRecord,
   onChanged,
 }: {
   schedule: RecurringTransactionRow;
   due: boolean;
-  showDate?: boolean;
+  timelineStart?: Date;
   onRecord: (schedule: RecurringTransactionRow, trigger: HTMLElement) => void;
   onChanged: () => void;
 }) {
@@ -319,7 +293,10 @@ function ScheduleRow({
   const displayAmount = schedule.amount.mul(
     schedule.type === "EXPENSE" ? -1 : 1,
   );
-  const daysUntil = differenceInCalendarDays(schedule.nextDate, new Date());
+  const daysUntil = differenceInCalendarDays(
+    schedule.nextDate,
+    timelineStart ?? new Date(),
+  );
   const dateLabel = schedule.isPaused
     ? `Next ${format(schedule.nextDate, "d MMM")}`
     : daysUntil < 0
@@ -328,6 +305,19 @@ function ScheduleRow({
         ? "Due today"
         : `Next ${format(schedule.nextDate, "d MMM")}`;
   const recurrenceLabel = formatRecurrence(schedule);
+  const upcomingDate = timelineStart
+    ? formatDate({
+        date: schedule.nextDate,
+        options: {
+          weekday: daysUntil === 1 ? undefined : "short",
+          day: "numeric",
+          month: "short",
+          year: isSameYear(schedule.nextDate, timelineStart)
+            ? undefined
+            : "numeric",
+        },
+      })
+    : undefined;
 
   return (
     <>
@@ -335,7 +325,7 @@ function ScheduleRow({
         className={cn(
           "flex items-center border-b pr-4 last:border-b-0 sm:pr-5",
           schedule.isPaused && "opacity-60",
-          !showDate && "pr-3 sm:pr-4",
+          timelineStart && "pr-3 sm:pr-4",
         )}
       >
         <button
@@ -345,7 +335,7 @@ function ScheduleRow({
           onClick={() => setDetailOpen(true)}
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2 py-3 pl-4 text-left outline-none hover:bg-muted/40 focus-visible:bg-muted/50 sm:gap-3 sm:pl-5",
-            !showDate && "py-2.5 pl-3 sm:pl-4",
+            timelineStart && "py-2.5 pl-3 sm:pl-4",
           )}
         >
           <TransactionIcon
@@ -359,7 +349,19 @@ function ScheduleRow({
               {schedule.description}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {showDate ? `${dateLabel} · ${recurrenceLabel}` : recurrenceLabel}
+              {timelineStart ? (
+                <>
+                  <time dateTime={format(schedule.nextDate, "yyyy-MM-dd")}>
+                    {daysUntil === 1
+                      ? `Tomorrow, ${upcomingDate}`
+                      : upcomingDate}
+                  </time>
+                  {" · "}
+                  {recurrenceLabel}
+                </>
+              ) : (
+                `${dateLabel} · ${recurrenceLabel}`
+              )}
             </p>
           </div>
           <Currency
