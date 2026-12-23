@@ -25,6 +25,7 @@ export const holdingBrands = [
   { id: "revolut", name: "Revolut" },
   { id: "santander", name: "Santander" },
   { id: "tesla", name: "Tesla" },
+  { id: "trade-republic", name: "Trade Republic" },
   { id: "unicredit", name: "UniCredit" },
   { id: "vanguard", name: "Vanguard" },
 ] as const;
