@@ -74,6 +74,7 @@ export function HoldingDetail({
   isCategoryStock = false,
   isPending,
   latestStockPrice,
+  latestPriceUpdatedAt,
   ticker,
   tickerExchange,
   tickerName,
@@ -111,6 +112,7 @@ export function HoldingDetail({
   tickerName?: string;
   tickerExchange?: string;
   latestStockPrice?: Decimal;
+  latestPriceUpdatedAt?: Date;
   valueHistory?: ValueHistoryRow[];
   historyRange: HistoryRange;
   onHistoryRangeChange: (range: HistoryRange) => void;
@@ -315,7 +317,9 @@ export function HoldingDetail({
                         )}
                         {latestStockPrice && (
                           <span className="text-muted-foreground">
-                            {tickerName ?? ticker} ·{" "}
+                            {(tickerName ?? ticker) && (
+                              <>{tickerName ?? ticker} · </>
+                            )}
                             <Currency
                               value={latestStockPrice}
                               options={{
@@ -324,6 +328,23 @@ export function HoldingDetail({
                               }}
                             />
                             {tickerExchange ? ` · ${tickerExchange}` : ""}
+                            {latestPriceUpdatedAt && (
+                              <>
+                                {" "}
+                                · Updated{" "}
+                                <time
+                                  dateTime={latestPriceUpdatedAt.toISOString()}
+                                >
+                                  {formatDate({
+                                    date: latestPriceUpdatedAt,
+                                    options: {
+                                      dateStyle: "medium",
+                                      timeStyle: "short",
+                                    },
+                                  })}
+                                </time>
+                              </>
+                            )}
                           </span>
                         )}
                       </div>

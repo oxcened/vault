@@ -18,6 +18,7 @@ Vault helps you track **net worth**, **cash flow**, and **expenses** in a simple
 - [Quick Start](#-quick-start)
   - [Prerequisites](#prerequisites)
   - [Spin up the dev server](#spin-up-the-dev-server)
+- [Automatic stock prices](#automatic-stock-prices)
 - [Other scripts](#other-scripts)
 - [Tech Stack](#tech-stack)
   - [Core Technologies](#core-technologies)
@@ -113,6 +114,14 @@ Here’s what you need to do to get started quickly:
    ```
 
 Now, you’re ready to start using Vault!
+
+## Automatic stock prices
+
+In **Settings → Stock tickers**, choose **Yahoo Finance** as the ticker’s price source. Vault uses the ticker and exchange to look up the quote. You can enter a full symbol such as `VWCE.MI` or `VWCE.DE` and leave Exchange blank. Existing tickers start in **Manual** mode. Every asset linked to a ticker uses its shared price history.
+
+Vault checks quotes when you open your portfolio, reuses successful quotes for one hour, and lets you refresh a ticker from **Stock prices** after a five-minute cooldown. Automatic quotes update the current month’s provisional price in Stock Prices. Confirmed closing prices are preserved.
+
+For Vercel deployments, apply the database migration with `npm run db:migrate` and set a random `CRON_SECRET` of at least 16 characters in the **Production** environment before deploying. The included cron runs daily during the 22:00 UTC hour on Hobby. [Vercel cron documentation](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 
 ## Other scripts
 

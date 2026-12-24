@@ -13,7 +13,13 @@ import { useState } from "react";
 import NewStockTickerDialog from "./NewStockTickerDialog";
 
 export default function StockTickersPage() {
-  const { data = [], isPending, refetch } = api.stockTicker.getAll.useQuery();
+  const {
+    data = [],
+    isPending,
+    refetch,
+  } = api.stockTicker.getAll.useQuery(undefined, {
+    refetchOnMount: "always",
+  });
 
   const table = useTable({
     data,

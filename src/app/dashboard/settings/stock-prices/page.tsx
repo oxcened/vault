@@ -3,11 +3,12 @@
 import { useState } from "react";
 import type { StockPriceHistory } from "@prisma/client";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
 import { Button } from "~/components/ui/button";
 import { api } from "~/trpc/react";
+import { stockPriceSources } from "~/lib/stock-price-source";
 import { MarketHistory } from "../market-history";
 import EditStockPriceDialog from "./EditStockPriceDialog";
 import NewStockPriceDialog from "./NewStockPriceDialog";
@@ -19,10 +20,18 @@ export default function StockPricesPage() {
   const { confirm, modal } = useConfirmDelete();
   const utils = api.useUtils();
 
-  const tickerQuery = api.stockTicker.getAll.useQuery();
+  const tickerQuery = api.stockTicker.getAll.useQuery(undefined, {
+    refetchOnMount: "always",
+  });
   const tickers = tickerQuery.data ?? [];
   const selectedTicker =
     tickers.find((ticker) => ticker.id === selectedTickerId) ?? tickers[0];
+  const canRefresh =
+    tickerQuery.isFetchedAfterMount &&
+    tickerQuery.isSuccess &&
+    stockPriceSources.some(
+      (source) => source !== "MANUAL" && source === selectedTicker?.priceSource,
+    );
   const priceQuery = api.stockPrice.getAll.useInfiniteQuery(
     { tickerId: selectedTicker?.id ?? "", limit: 25 },
     { enabled: !!selectedTicker, getNextPageParam: (page) => page.nextCursor },
@@ -39,6 +48,20 @@ export default function StockPricesPage() {
     void utils.dashboard.getSummary.invalidate();
   }
 
+  const refresh = api.stockTicker.refreshPrice.useMutation({
+    onSuccess: (result) => {
+      if (result.failed) {
+        toast.error(result.error ?? "Couldn’t refresh the price.");
+        return;
+      }
+      if (result.cached)
+        toast.info("This price was checked in the last five minutes.");
+      else if (result.updated) toast.success("Price updated.");
+      else toast.info("Price checked. The value is unchanged.");
+      refreshPrices();
+    },
+  });
+
   const { mutate: deletePrice } = api.stockPrice.delete.useMutation({
     onSuccess: () => {
       refreshPrices();
@@ -53,9 +76,23 @@ export default function StockPricesPage() {
         title="Stock prices"
         action={
           selectedTicker && (
-            <Button onClick={() => setIsAdding(true)}>
-              <Plus /> Add price
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {canRefresh && (
+                <Button
+                  variant="outline"
+                  disabled={refresh.isPending}
+                  onClick={() => refresh.mutate({ id: selectedTicker.id })}
+                >
+                  <RefreshCw
+                    className={refresh.isPending ? "animate-spin" : undefined}
+                  />{" "}
+                  Refresh price
+                </Button>
+              )}
+              <Button onClick={() => setIsAdding(true)}>
+                <Plus /> Add price
+              </Button>
+            </div>
           )
         }
         selection={{
