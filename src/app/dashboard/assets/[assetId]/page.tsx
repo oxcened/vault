@@ -136,7 +136,7 @@ export default function AssetDetailPage() {
     <>
       <HoldingDetail
         ticker={data?.ticker?.ticker}
-        isCategoryStock={data?.category?.isStock}
+        isCategoryStock={(data?.category?.isStock ?? false) || !!data?.tickerId}
         valueHistory={valueHistory}
         historyRange={historyRange}
         onHistoryRangeChange={setHistoryRange}
@@ -161,6 +161,7 @@ export default function AssetDetailPage() {
         onLoadMoreValueHistory={() => void fetchNextPage()}
         holdingCurrency={data?.currency}
         latestStockPrice={data?.latestStockPrice?.price}
+        latestPriceUpdatedAt={data?.latestStockPrice?.updatedAt}
         tickerName={data?.ticker?.name}
         tickerExchange={data?.ticker?.exchange}
         isPending={isPending || isPendingQuantities || isPendingHistory}

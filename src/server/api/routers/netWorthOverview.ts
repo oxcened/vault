@@ -1,3 +1,4 @@
+import { refreshPortfolioPrices } from "~/server/services/stockPricing/refresh";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { endOfMonth } from "date-fns";
@@ -123,6 +124,7 @@ export const netWorthOverviewRouter = createTRPCRouter({
 
   get: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
+    await refreshPortfolioPrices(ctx.db, userId);
     const netWorthHistory = await ctx.db.netWorth.findMany({
       where: {
         createdById: userId,

@@ -1,3 +1,4 @@
+import { refreshPortfolioPrices } from "~/server/services/stockPricing/refresh";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { endOfMonth, startOfMonth, subMonths } from "date-fns";
@@ -43,8 +44,9 @@ async function getRecentTransactions({
 
 export const dashboardRouter = createTRPCRouter({
   getSummary: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    await refreshPortfolioPrices(ctx.db, userId);
     return ctx.db.$transaction(async (transaction) => {
-      const userId = ctx.session.user.id;
       const now = new Date();
       const currentMonthStart = startOfMonth(now);
       const currentMonthEnd = endOfMonth(now);

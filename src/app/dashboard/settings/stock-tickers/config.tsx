@@ -13,8 +13,9 @@ import { Button } from "~/components/ui/button";
 import { MoreHorizontalIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmDelete } from "~/components/confirm-delete-modal";
-import { StockTicker } from "@prisma/client";
+import type { StockTicker } from "@prisma/client";
 import { useState } from "react";
+import { stockPriceSourceLabels } from "~/lib/stock-price-source";
 import EditStockTickerDialog from "./EditStockTickerDialog";
 
 const columnHelper = createColumnHelper<StockTicker>();
@@ -28,6 +29,10 @@ export const stockTickerColumns = [
   }),
   columnHelper.accessor("exchange", {
     header: "Exchange",
+  }),
+  columnHelper.accessor("priceSource", {
+    header: "Price source",
+    cell: ({ getValue }) => stockPriceSourceLabels[getValue() ?? "MANUAL"],
   }),
   columnHelper.display({
     id: "actions",

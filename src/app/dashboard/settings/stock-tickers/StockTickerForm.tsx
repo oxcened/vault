@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -10,7 +11,18 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import {
-  CreateStockTicker,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import {
+  stockPriceSources,
+  stockPriceSourceLabels,
+} from "~/lib/stock-price-source";
+import {
+  type CreateStockTicker,
   createStockTickerSchema,
 } from "~/trpc/schemas/stockTicker";
 
@@ -26,13 +38,16 @@ export function StockTickerForm({
   onSubmit,
 }: StockTickerFormProps) {
   const form = useForm({
-    defaultValues: initialData ?? {
-      name: "",
-      ticker: "",
-      exchange: "",
+    defaultValues: {
+      name: initialData?.name ?? "",
+      ticker: initialData?.ticker ?? "",
+      exchange: initialData?.exchange ?? "",
+      priceSource: initialData?.priceSource ?? "MANUAL",
     },
     resolver: yupResolver(createStockTickerSchema),
   });
+
+  const usesYahooFinance = form.watch("priceSource") === "YAHOO_FINANCE";
 
   return (
     <Form {...form}>
@@ -78,6 +93,39 @@ export function StockTickerForm({
               <FormControl>
                 <Input placeholder="Exchange" {...field} />
               </FormControl>
+              {usesYahooFinance && (
+                <FormDescription>
+                  Leave blank if the ticker includes its exchange suffix, for
+                  example VWCE.MI.
+                </FormDescription>
+              )}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="priceSource"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Price source</FormLabel>
+              <Select
+                value={field.value ?? "MANUAL"}
+                onValueChange={field.onChange}
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {stockPriceSources.map((source) => (
+                    <SelectItem key={source} value={source}>
+                      {stockPriceSourceLabels[source]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

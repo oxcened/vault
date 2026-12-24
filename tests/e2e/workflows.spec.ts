@@ -974,3 +974,122 @@ test("loads and updates stock price history", async ({ page }) => {
   await add.getByRole("button", { name: "Save" }).click();
   await expect(table.getByText("134.125", { exact: true })).toBeVisible();
 });
+
+test("configures and refreshes an automatic stock price", async ({ page }) => {
+  const symbol = "VAULT-TEST.MI";
+  const name = "Automatically priced ETF";
+  const now = new Date();
+  await db.netWorthCategory.create({
+    data: { name: "Browser test ETFs", type: "ASSET", isStock: true },
+  });
+  const ticker = await db.stockTicker.create({
+    data: {
+      ticker: "VAULT-TEST",
+      name,
+      exchange: "MI",
+      priceSource: "YAHOO_FINANCE",
+      priceSymbol: symbol,
+      quoteCurrency: "EUR",
+      lastQuoteAt: now,
+      priceCheckedAt: now,
+      priceAttemptedAt: now,
+      prices: { create: { timestamp: now, price: 42.5, isClosing: false } },
+    },
+  });
+
+  await page.goto("/dashboard/settings/stock-tickers");
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row.getByText("Yahoo Finance", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit stock ticker" });
+  await expect(edit.getByRole("combobox", { name: "Price source" })).toHaveText(
+    "Yahoo Finance",
+  );
+  await expect(
+    edit.getByRole("textbox", { name: "Ticker", exact: true }),
+  ).toHaveValue("VAULT-TEST");
+  await expect(edit.getByRole("textbox", { name: /Yahoo/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/dashboard/market-data/stock-prices");
+  const picker = page.getByRole("combobox", { name: "Stock ticker" });
+  await picker.click();
+  await page.getByRole("option", { name: /VAULT-TEST/ }).click();
+  await page.getByRole("button", { name: "Refresh price" }).click();
+  await expect(
+    page.getByText("This price was checked in the last five minutes."),
+  ).toBeVisible();
+
+  await page.goto("/dashboard/assets");
+  await page.getByRole("button", { name: "Add asset", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add asset" });
+  await add.getByLabel("Name", { exact: true }).fill(name);
+  await add.getByRole("combobox", { name: "Category" }).click();
+  await page.getByRole("option", { name: "Browser test ETFs" }).click();
+  await expect(add.getByRole("combobox", { name: "Price source" })).toHaveCount(
+    0,
+  );
+  await add.getByRole("combobox", { name: "Stock ticker" }).click();
+  await page.getByRole("option", { name: /VAULT-TEST/ }).click();
+  await add.getByPlaceholder("Initial quantity/value").fill("2");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(add).toBeHidden();
+  await page.getByRole("button", { name: `View ${name}` }).click();
+  await expect(page.locator("time[datetime]").first()).toBeVisible();
+  const asset = await db.netWorthAsset.findFirstOrThrow({ where: { name } });
+  expect(asset.tickerId).toBe(ticker.id);
+  expect(
+    await db.stockPriceHistory.count({ where: { tickerId: ticker.id } }),
+  ).toBe(1);
+
+  await page.goto("/dashboard/settings/stock-tickers");
+  await row.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await edit.getByRole("combobox", { name: "Price source" }).click();
+  await page.getByRole("option", { name: "Manual", exact: true }).click();
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText("Manual", { exact: true })).toBeVisible();
+
+  await page.goto("/dashboard/settings/stock-prices");
+  await picker.click();
+  await page.getByRole("option", { name: /VAULT-TEST/ }).click();
+  await expect(page.getByRole("button", { name: "Add price" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh price" })).toHaveCount(
+    0,
+  );
+
+  // A pre-pricing catalog response has no priceSource field.
+  await page.addInitScript(() =>
+    localStorage.removeItem("REACT_QUERY_OFFLINE_CACHE"),
+  );
+  await page.route("**/api/trpc/stockTicker.getAll?**", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    expect(body).toContain('"priceSource":"MANUAL"');
+    await route.fulfill({
+      status: response.status(),
+      contentType: response.headers()["content-type"],
+      body: body.replaceAll(
+        '"priceSource":"MANUAL"',
+        '"legacyPriceSource":"MANUAL"',
+      ),
+    });
+  });
+  const legacyCatalog = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/trpc/stockTicker.getAll?") && response.ok(),
+  );
+  await page.reload();
+  await legacyCatalog;
+  await expect(picker).toContainText(ticker.ticker);
+  await expect(page.getByRole("button", { name: "Add price" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh price" })).toHaveCount(
+    0,
+  );
+
+  await page.goto("/dashboard/settings/stock-tickers");
+  await expect(
+    row.getByRole("cell", { name: "Manual", exact: true }),
+  ).toBeVisible();
+});

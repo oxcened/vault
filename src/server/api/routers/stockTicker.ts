@@ -5,6 +5,11 @@ import {
   updateStockTickerSchema,
 } from "~/trpc/schemas/stockTicker";
 
+import {
+  refreshStockPrices,
+  saveStockTicker,
+} from "~/server/services/stockPricing/refresh";
+
 export const stockTickerRouter = createTRPCRouter({
   getAll: protectedProcedure.query(async ({ ctx }) => {
     const tickers = await ctx.db.stockTicker.findMany({
@@ -45,19 +50,13 @@ export const stockTickerRouter = createTRPCRouter({
     }),
   create: protectedProcedure
     .input(createStockTickerSchema)
-    .mutation(async ({ input, ctx }) => {
-      return ctx.db.stockTicker.create({
-        data: input,
-      });
-    }),
+    .mutation(({ input, ctx }) => saveStockTicker(ctx.db, input)),
   update: protectedProcedure
     .input(updateStockTickerSchema)
-    .mutation(async ({ input, ctx }) => {
-      const updated = await ctx.db.stockTicker.update({
-        where: { id: input.id },
-        data: input,
-      });
-
-      return updated;
-    }),
+    .mutation(({ input, ctx }) => saveStockTicker(ctx.db, input)),
+  refreshPrice: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(({ input, ctx }) =>
+      refreshStockPrices(ctx.db, { mode: "manual", tickerId: input.id }),
+    ),
 });

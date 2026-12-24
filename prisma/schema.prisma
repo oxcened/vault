@@ -123,6 +123,11 @@ model NetWorthCategory {
   debts   NetWorthDebt[]
 }
 
+enum StockPriceSource {
+  MANUAL
+  YAHOO_FINANCE
+}
+
 model NetWorthAsset {
   id          String                  @id @default(cuid())
   name        String
@@ -188,6 +193,13 @@ model StockTicker {
   ticker         String
   exchange       String
   name           String
+  priceSource      StockPriceSource    @default(MANUAL)
+  priceSymbol      String?             @unique
+  quoteCurrency    String?
+  priceAttemptedAt DateTime?
+  priceCheckedAt   DateTime?
+  lastQuoteAt      DateTime?
+  priceError       String?
   netWorthAssets NetWorthAsset[]
   prices         StockPriceHistory[]
 
@@ -201,6 +213,7 @@ model StockPriceHistory {
   timestamp   DateTime
   isClosing   Boolean     @default(true)
   confirmedAt DateTime?
+  updatedAt   DateTime    @default(now()) @updatedAt
   ticker      StockTicker @relation(fields: [tickerId], references: [id])
 
   @@unique([tickerId, timestamp], name: "ticker_timestamp")

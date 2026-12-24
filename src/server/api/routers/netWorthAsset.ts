@@ -2,12 +2,16 @@ import { holdingBrandSchema } from "~/trpc/schemas/holdingBrand";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
-  createTRPCContext,
+  type createTRPCContext,
   createTRPCRouter,
   protectedProcedure,
 } from "~/server/api/trpc";
 import { APP_CURRENCY } from "~/constants";
-import { type ExchangeRate, type StockPriceHistory } from "@prisma/client";
+import {
+  type Prisma,
+  type ExchangeRate,
+  type StockPriceHistory,
+} from "@prisma/client";
 import {
   createNetWorthAssetSchema,
   createQuantitySchema,
@@ -23,21 +27,48 @@ import {
 import * as yup from "yup";
 import { toMonthTimestamp, toNextMonthTimestamp } from "~/utils/date";
 
+import { refreshPortfolioPrices } from "~/server/services/stockPricing/refresh";
+import { saveMarketDataChanges } from "~/server/services/marketData";
+
+async function getStockCurrency(
+  tx: Prisma.TransactionClient,
+  tickerId: string | null,
+  currency: string,
+) {
+  if (!tickerId) return;
+  const { quoteCurrency } = await tx.stockTicker.findUniqueOrThrow({
+    where: { id: tickerId },
+    select: { quoteCurrency: true },
+  });
+  if (quoteCurrency && currency.trim().toUpperCase() !== quoteCurrency) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `This stock ticker is quoted in ${quoteCurrency}. Set the asset currency to match.`,
+    });
+  }
+  return quoteCurrency ?? undefined;
+}
+
 export const netWorthAssetRouter = createTRPCRouter({
   create: protectedProcedure
     .input(createNetWorthAssetSchema)
     .mutation(async ({ input, ctx }) => {
-      const result = await ctx.db.$transaction(async (tx) => {
+      const result = await saveMarketDataChanges(ctx.db, async (tx) => {
         const date = toMonthTimestamp(new Date());
 
         const tickerId = sanitizeOptionalString(input.tickerId);
+        const stockCurrency = await getStockCurrency(
+          tx,
+          tickerId,
+          input.currency,
+        );
 
         // Create the asset record; assign tickerId if a tickerRecord exists.
         const assetRecord = await tx.netWorthAsset.create({
           data: {
             name: input.name,
             brandId: input.brandId,
-            currency: input.currency,
+            currency: stockCurrency ?? input.currency,
             isLiquid: input.isLiquid,
             includeInFire: input.includeInFire,
             category: { connect: { id: input.categoryId } },
@@ -61,7 +92,7 @@ export const netWorthAssetRouter = createTRPCRouter({
 
         // For stock assets, create a stock price history record.
         let priceRecord: StockPriceHistory | null = null;
-        if (tickerId) {
+        if (tickerId && !stockCurrency) {
           const stockPrice = 0;
           priceRecord = await tx.stockPriceHistory.upsert({
             where: {
@@ -103,10 +134,12 @@ export const netWorthAssetRouter = createTRPCRouter({
         }
 
         return {
-          asset: assetRecord,
-          quantity: quantityRecord,
-          price: priceRecord,
-          exchangeRate: exchangeRateRecord,
+          result: {
+            asset: assetRecord,
+            quantity: quantityRecord,
+            price: priceRecord,
+            exchangeRate: exchangeRateRecord,
+          },
         };
       });
 
@@ -149,6 +182,12 @@ export const netWorthAssetRouter = createTRPCRouter({
       }),
     )
     .query(async ({ input, ctx }) => {
+      if (
+        !input.snapshot &&
+        +toMonthTimestamp(input.date) === +toMonthTimestamp(new Date())
+      ) {
+        await refreshPortfolioPrices(ctx.db, ctx.session.user.id);
+      }
       const [values, assets] = await Promise.all([
         getAssetValuesForUserMonth({
           db: ctx.db,
@@ -184,6 +223,12 @@ export const netWorthAssetRouter = createTRPCRouter({
       });
       if (!holding)
         throw new TRPCError({ code: "NOT_FOUND", message: "Asset not found." });
+      if (!input.cursor)
+        await refreshPortfolioPrices(
+          ctx.db,
+          ctx.session.user.id,
+          input.assetId,
+        );
       const { limit } = input;
       const rows = await getAssetValueHistory({
         db: ctx.db,
@@ -205,6 +250,7 @@ export const netWorthAssetRouter = createTRPCRouter({
   getDetailById: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
+      await refreshPortfolioPrices(ctx.db, ctx.session.user.id, input.id);
       return ctx.db.$transaction(async (tx) => {
         const asset = await tx.netWorthAsset.findFirst({
           where: { id: input.id, createdById: ctx.session.user.id },
@@ -272,12 +318,26 @@ export const netWorthAssetRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       const { id, categoryId, tickerId, ...data } = input;
       const sanitizedTickerId = sanitizeOptionalString(tickerId);
-      const { updatedAsset, firstQuantity } = await ctx.db.$transaction(
+      const { updatedAsset, firstQuantity } = await saveMarketDataChanges(
+        ctx.db,
         async (tx) => {
+          let stockCurrency: string | undefined;
+          if (tickerId !== undefined || data.currency !== undefined) {
+            const existing = await tx.netWorthAsset.findUniqueOrThrow({
+              where: { id, createdById: ctx.session.user.id },
+              select: { tickerId: true, currency: true },
+            });
+            stockCurrency = await getStockCurrency(
+              tx,
+              tickerId === undefined ? existing.tickerId : sanitizedTickerId,
+              data.currency ?? existing.currency,
+            );
+          }
           const updatedAsset = await tx.netWorthAsset.update({
             where: { id, createdById: ctx.session.user.id },
             data: {
               ...data,
+              currency: stockCurrency ?? data.currency,
               ticker:
                 tickerId === undefined
                   ? undefined
@@ -295,7 +355,7 @@ export const netWorthAssetRouter = createTRPCRouter({
             orderBy: { timestamp: "asc" },
           });
 
-          return { updatedAsset, firstQuantity };
+          return { result: { updatedAsset, firstQuantity } };
         },
       );
 
